@@ -100,6 +100,7 @@ typedef struct FighterState
     f32 stun_timer;
     f32 invincibility_timer;
     f32 attack_cooldown;
+    f32 parry_recovery_timer;
     f32 coyote_time;
     f32 move_hold_time;
     f32 thrust_buffer_timer;

@@ -7,6 +7,7 @@
 #define THROW_STANCE_DELAY 0.18f
 #define RECOVERY_LOCKED_STUN 0.45f
 #define STUN_FRICTION 0.96f
+#define PARRY_FRICTION 0.9f
 #define DIVE_KICK_DURATION 0.4f
 #define DIVE_KICK_SPEED_MULTIPLIER 1.15f
 #define MIN_ATTACK_DRIFT 1.0f
@@ -98,14 +99,18 @@ static void try_start_thrust(Fighter *fighter)
     state->thrust_buffer_timer = 0;
 }
 
-static bool action_blocks_commands(Fighter *fighter)
+static bool slide_while_helpless(FighterState *state)
 {
-    FighterState *state = &fighter->state;
-    if (!state->is_stunned)
-        return state->action == FIGHTER_ACTION_ROLL && state->action_duration > 0;
-    state->vel.x *= STUN_FRICTION;
+    if (!state->is_stunned && state->parry_recovery_timer <= 0)
+        return false;
+    state->vel.x *= state->is_stunned ? STUN_FRICTION : PARRY_FRICTION;
     state->move_hold_time = 0;
     return true;
+}
+
+static bool is_rolling(const FighterState *state)
+{
+    return state->action == FIGHTER_ACTION_ROLL && state->action_duration > 0;
 }
 
 void fighter_apply_command(Fighter *fighter, const PlayerCommand *cmd, f32 dt)
@@ -114,7 +119,7 @@ void fighter_apply_command(Fighter *fighter, const PlayerCommand *cmd, f32 dt)
     if (!state->alive)
         return;
     try_get_up(state, cmd);
-    if (action_blocks_commands(fighter))
+    if (slide_while_helpless(state) || is_rolling(state))
         return;
 
     bool was_running = state->action == FIGHTER_ACTION_RUN;

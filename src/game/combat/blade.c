@@ -56,7 +56,7 @@ f32 combat_sword_y(const Fighter *fighter)
 
 bool blade_is_lethal(const Fighter *fighter)
 {
-    return combat_sword_reach(fighter) > 0;
+    return combat_sword_reach(fighter) > 0 && fighter->state.parry_recovery_timer <= 0;
 }
 
 bool blades_on_same_line(const Fighter *first, const Fighter *second)

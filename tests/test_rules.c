@@ -90,6 +90,44 @@ static int test_simultaneous_punches_stun_both(void)
     return 0;
 }
 
+static void thrust_into_matching_guard(void)
+{
+    PlayerCommand thrust = {.thrust_pressed = true};
+    prepare_duel(200, 270);
+    step(&thrust, &idle);
+    for (i32 i = 0; i < 10 && !fighter(1)->is_parrying; i++)
+        step_idle(1);
+}
+
+static int test_parry_pushes_attacker_back(void)
+{
+    thrust_into_matching_guard();
+    TEST_ASSERT_TRUE(fighter(1)->is_parrying);
+    f32 parried_at = fighter(0)->pos.x;
+    step_idle(12);
+    TEST_ASSERT_TRUE(fighter(0)->pos.x < parried_at - 8);
+    return 0;
+}
+
+static int test_parry_opens_attacker_to_a_riposte(void)
+{
+    PlayerCommand thrust = {.thrust_pressed = true};
+    thrust_into_matching_guard();
+    step(&thrust, &thrust);
+    step_idle(8);
+    TEST_ASSERT_TRUE(!fighter(0)->alive);
+    TEST_ASSERT_TRUE(fighter(1)->alive);
+    return 0;
+}
+
+static int test_parried_attacker_recovers_guard(void)
+{
+    thrust_into_matching_guard();
+    step_idle(30);
+    TEST_ASSERT_TRUE(blade_is_lethal(&combat.fighters[0]));
+    return 0;
+}
+
 static int test_corpse_does_not_follow_the_runner_to_the_next_room(void)
 {
     static Game game;
@@ -114,6 +152,9 @@ int run_rules_tests(void)
          test_corpse_does_not_follow_the_runner_to_the_next_room},
         {"mutual_impalement_kills_both", test_mutual_impalement_kills_both},
         {"simultaneous_punches_stun_both", test_simultaneous_punches_stun_both},
+        {"parry_pushes_attacker_back", test_parry_pushes_attacker_back},
+        {"parry_opens_attacker_to_a_riposte", test_parry_opens_attacker_to_a_riposte},
+        {"parried_attacker_recovers_guard", test_parried_attacker_recovers_guard},
     };
     return run_test_cases("rules", cases, (int)(sizeof(cases) / sizeof(cases[0])));
 }
