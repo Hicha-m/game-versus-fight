@@ -15,8 +15,8 @@ static int test_combat_init_sets_defaults(void)
     CombatState combat = {0};
 
     TEST_ASSERT_TRUE(combat_init(&combat));
-    TEST_ASSERT_TRUE(!combat.round_over);
-    TEST_ASSERT_EQ_INT(-1, combat.winner_index);
+    TEST_ASSERT_EQ_INT(-1, combat.runner_index);
+    TEST_ASSERT_EQ_INT(-1, combat.kill_attacker_index);
     return 0;
 }
 
@@ -69,8 +69,6 @@ static int test_combat_step_sword_hit_does_not_end_round(void)
     for (i32 tick = 0; tick < 4; tick++)
         combat_step(&combat, &arena, &p1, &p2, FIXED_DT);
 
-    TEST_ASSERT_TRUE(!combat.round_over);
-    TEST_ASSERT_EQ_INT(-1, combat.winner_index);
     TEST_ASSERT_TRUE(!combat.fighters[1].state.alive);
     return 0;
 }
@@ -136,7 +134,6 @@ static int test_combat_step_matching_line_parries_attacker(void)
         saw_parry |= combat.fighters[1].state.is_parrying;
     }
 
-    TEST_ASSERT_TRUE(!combat.round_over);
     TEST_ASSERT_TRUE(!combat.fighters[0].state.is_stunned);
     TEST_ASSERT_TRUE(combat.fighters[0].state.has_sword);
     TEST_ASSERT_TRUE(saw_parry);

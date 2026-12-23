@@ -11,6 +11,5 @@ void game_collect_commands(Game *game, const FrameInput *input, PlayerCommand *o
                            PlayerCommand *out_p2, f32 dt);
 
 void game_handle_room_transitions(Game *game);
-void game_handle_round_end(Game *game);
 
 #endif

@@ -1,95 +1,43 @@
-#include "combat_internal.h"
-#include "utils/utils.h"
 #include <math.h>
 
-static void update_projectile(CombatState *combat, const Room *room, ThrownSword *sword, f32 dt)
-{
-    if (!combat || !room || dt <= 0)
-        return;
-    if (!sword->active)
-        return;
-    sword->age += dt;
+#include "combat_internal.h"
+#include "utils/utils.h"
 
-    sword->rotation_deg += (sword->vel.x >= 0 ? 1 : -1) * THROW_PROJECTILE_SPIN_DPS * dt;
-    i32 steps = (i32)ceilf(fmaxf(fabsf(sword->vel.x * dt), fabsf(sword->vel.y * dt)) / 4);
-    if (steps < 1)
-        steps = 1;
-    for (i32 step = 0; step < steps; step++)
-    {
-        Vec2 before = sword->pos;
-        sword->pos.x += sword->vel.x * dt / steps;
-        sword->pos.y += sword->vel.y * dt / steps;
-        i32 tx = (i32)floorf(sword->pos.x / TILE_SIZE), ty = (i32)floorf(sword->pos.y / TILE_SIZE);
-        TileType tile = room_get_tile(room, tx, ty);
-        bool outside =
-            sword->pos.x < 0 || sword->pos.x >= room->width_tiles * TILE_SIZE || sword->pos.y < 0;
-        bool platform = tile == TILE_PLATFORM && sword->vel.y >= 0 && before.y <= ty * TILE_SIZE;
-        if (tile == TILE_HAZARD || sword->pos.y >= room->height_tiles * TILE_SIZE)
-        {
-            sword->active = false;
-            return;
-        }
-        if (tile == TILE_SOLID || platform || outside)
-        {
-            Vec2 dropped = {clampf(before.x, 0, room->width_tiles * TILE_SIZE - PLAYER_WIDTH),
-                            fmaxf(0, before.y) - PLAYER_HEIGHT};
-            combat_drop_sword(combat, dropped);
-            sword->active = false;
-            return;
-        }
-    }
+#define SWEEP_STEP 4.0f
+#define EDGE_EPSILON 0.01f
+#define MAX_RISE_SPEED 10000.0f
+#define WALL_CLIMB_SPEED -140.0f
+#define WALL_SLIDE_SPEED 120.0f
+
+typedef struct BodySweep
+{
+    Vec2 pos;
+    Vec2 step;
+    f32 body_offset;
+    f32 body_height;
+    i32 step_count;
+    bool grounded;
+} BodySweep;
+
+static i32 tile_at(f32 position)
+{
+    return (i32)floorf(position / TILE_SIZE);
 }
 
-void combat_update_thrown_sword_physics(CombatState *combat, const Room *room, f32 dt)
+static bool body_overlaps_tile(const Room *room, f32 x, f32 y, f32 height, TileType tile)
 {
-    if (!combat)
-        return;
-    update_projectile(combat, room, &combat->thrown_sword, dt);
-    update_projectile(combat, room, &combat->second_thrown_sword, dt);
-}
-
-void fighter_apply_gravity(Fighter *fighter, f32 dt)
-{
-    if (!fighter->state.alive)
-    {
-        return;
-    }
-
-    if (!fighter->state.grounded)
-    {
-        fighter->state.vel.y += fighter->stats.gravity * dt;
-        fighter->state.vel.y =
-            clampf(fighter->state.vel.y, -10000.0f, fighter->stats.max_fall_speed);
-
-        if (!fighter->state.is_attacking && !fighter->state.is_stunned &&
-            fighter->state.action_duration <= 0)
-        {
-            fighter->state.action =
-                (fighter->state.vel.y < 0.0f) ? FIGHTER_ACTION_JUMP : FIGHTER_ACTION_FALL;
-        }
-    }
-}
-
-void fighter_integrate_velocity(Fighter *fighter, f32 dt)
-{
-    if (!fighter->state.alive)
-    {
-        return;
-    }
-
-    fighter->state.pos.x += fighter->state.vel.x * dt;
-    fighter->state.pos.y += fighter->state.vel.y * dt;
+    i32 last_column = tile_at(x + PLAYER_WIDTH - EDGE_EPSILON);
+    i32 last_row = tile_at(y + height - EDGE_EPSILON);
+    for (i32 row = tile_at(y); row <= last_row; row++)
+        for (i32 column = tile_at(x); column <= last_column; column++)
+            if (room_get_tile(room, column, row) == tile)
+                return true;
+    return false;
 }
 
 bool room_body_hits_shape(const Room *room, f32 x, f32 y, f32 height)
 {
-    i32 x0 = (i32)floorf(x / TILE_SIZE), x1 = (i32)floorf((x + PLAYER_WIDTH - 0.01f) / TILE_SIZE);
-    i32 y0 = (i32)floorf(y / TILE_SIZE), y1 = (i32)floorf((y + height - 0.01f) / TILE_SIZE);
-    for (i32 ty = y0; ty <= y1; ty++)
-        for (i32 tx = x0; tx <= x1; tx++)
-            if (room_get_tile(room, tx, ty) == TILE_SOLID)
-                return true;
-    return false;
+    return body_overlaps_tile(room, x, y, height, TILE_SOLID);
 }
 
 bool room_body_hits(const Room *room, f32 x, f32 y)
@@ -97,77 +45,123 @@ bool room_body_hits(const Room *room, f32 x, f32 y)
     return room_body_hits_shape(room, x, y, PLAYER_HEIGHT);
 }
 
-void fighter_resolve_world_collision(Fighter *f, const Room *room, f32 dt)
+void fighter_apply_gravity(Fighter *fighter, f32 dt)
 {
-    if (!f || !room || !f->state.alive || dt <= 0)
+    FighterState *state = &fighter->state;
+    if (!state->alive || state->grounded)
         return;
-    f32 dx = f->state.vel.x * dt, dy = f->state.vel.y * dt;
-    f32 x = f->state.pos.x - dx, y = f->state.pos.y - dy;
-    if (room_body_hits(room, x, y) &&
-        !room_body_hits_shape(room, x, y + PLAYER_HEIGHT / 2, PLAYER_HEIGHT / 2))
-        f->state.crouching = true;
-    f32 offset = fighter_get_body_rect(f).y - f->state.pos.y;
-    f32 height = PLAYER_HEIGHT - offset;
-    f->state.wall_direction = 0;
-    i32 steps = (i32)ceilf(fmaxf(fabsf(dx), fabsf(dy)) / 4.0f);
-    if (steps < 1)
-        steps = 1;
-    bool grounded = false;
-    for (i32 i = 0; i < steps; i++)
+    state->vel.y = clampf(state->vel.y + fighter->stats.gravity * dt, -MAX_RISE_SPEED,
+                          fighter->stats.max_fall_speed);
+    if (!state->is_attacking && !state->is_stunned && state->action_duration <= 0)
+        state->action = state->vel.y < 0 ? FIGHTER_ACTION_JUMP : FIGHTER_ACTION_FALL;
+}
+
+void fighter_integrate_velocity(Fighter *fighter, f32 dt)
+{
+    if (!fighter->state.alive)
+        return;
+    fighter->state.pos.x += fighter->state.vel.x * dt;
+    fighter->state.pos.y += fighter->state.vel.y * dt;
+}
+
+static bool supports_feet(TileType tile)
+{
+    return tile == TILE_SOLID || tile == TILE_PLATFORM || tile == TILE_CLOUD;
+}
+
+static bool find_landing(const Room *room, f32 x, f32 from_y, f32 to_y, f32 *landing_y)
+{
+    i32 row = tile_at(to_y + PLAYER_HEIGHT + EDGE_EPSILON);
+    f32 surface = (f32)(row * TILE_SIZE);
+    if (from_y + PLAYER_HEIGHT > surface + EDGE_EPSILON || to_y + PLAYER_HEIGHT < surface)
+        return false;
+    i32 last_column = tile_at(x + PLAYER_WIDTH - EDGE_EPSILON);
+    for (i32 column = tile_at(x); column <= last_column; column++)
+        if (supports_feet(room_get_tile(room, column, row)))
+        {
+            *landing_y = surface - PLAYER_HEIGHT;
+            return true;
+        }
+    return false;
+}
+
+static void sweep_horizontally(BodySweep *sweep, FighterState *state, const Room *room)
+{
+    f32 next_x = sweep->pos.x + sweep->step.x;
+    if (!room_body_hits_shape(room, next_x, sweep->pos.y + sweep->body_offset, sweep->body_height))
     {
-        f32 nx = x + dx / steps;
-        if (!room_body_hits_shape(room, nx, y + offset, height))
-            x = nx;
-        else
-        {
-            f->state.wall_direction = dx > 0 ? 1 : -1;
-            dx = 0;
-            f->state.vel.x = 0;
-        }
-        f32 ny = y + dy / steps;
-        bool platform = false;
-        if (dy >= 0)
-        {
-            i32 row = (i32)floorf((ny + PLAYER_HEIGHT + 0.01f) / TILE_SIZE);
-            for (i32 tx = (i32)floorf(x / TILE_SIZE);
-                 tx <= (i32)floorf((x + PLAYER_WIDTH - 0.01f) / TILE_SIZE); tx++)
-            {
-                TileType t = room_get_tile(room, tx, row);
-                if ((t == TILE_PLATFORM || t == TILE_CLOUD || t == TILE_SOLID) &&
-                    y + PLAYER_HEIGHT <= row * TILE_SIZE + 0.01f &&
-                    ny + PLAYER_HEIGHT >= row * TILE_SIZE)
-                {
-                    ny = row * TILE_SIZE - PLAYER_HEIGHT;
-                    platform = true;
-                }
-            }
-        }
-        if (platform || room_body_hits_shape(room, x, ny + offset, height))
-        {
-            if (dy >= 0)
-                grounded = true;
-            if (platform)
-                y = ny;
-            dy = 0;
-            f->state.vel.y = 0;
-        }
-        else
-            y = ny;
+        sweep->pos.x = next_x;
+        return;
     }
-    f->state.pos.x = clampf(x, 0, room->width_tiles * TILE_SIZE - PLAYER_WIDTH);
-    f->state.pos.y = y;
-    f->state.grounded = grounded;
-    if (!grounded && f->state.wall_direction && f->state.wall_jump_lock <= 0)
-        f->state.vel.y = f->state.climbing ? -140.0f : fminf(f->state.vel.y, 120.0f);
-    if (grounded)
-        f->state.coyote_time = DEFAULT_COYOTE_TIME;
-    for (i32 ty = (i32)floorf(y / TILE_SIZE);
-         ty <= (i32)floorf((y + PLAYER_HEIGHT - 0.01f) / TILE_SIZE); ty++)
-        for (i32 tx = (i32)floorf(x / TILE_SIZE);
-             tx <= (i32)floorf((x + PLAYER_WIDTH - 0.01f) / TILE_SIZE); tx++)
-            if (room_get_tile(room, tx, ty) == TILE_HAZARD)
-            {
-                f->state.alive = false;
-                f->state.action = FIGHTER_ACTION_DEAD;
-            }
+    state->wall_direction = sweep->step.x > 0 ? 1 : -1;
+    state->vel.x = 0;
+    sweep->step.x = 0;
+}
+
+static void sweep_vertically(BodySweep *sweep, FighterState *state, const Room *room)
+{
+    f32 next_y = sweep->pos.y + sweep->step.y;
+    bool falling = sweep->step.y >= 0;
+    bool landed = falling && find_landing(room, sweep->pos.x, sweep->pos.y, next_y, &next_y);
+    bool blocked = !landed && room_body_hits_shape(room, sweep->pos.x, next_y + sweep->body_offset,
+                                                   sweep->body_height);
+    if (!blocked)
+        sweep->pos.y = next_y;
+    if (!landed && !blocked)
+        return;
+    sweep->grounded = sweep->grounded || falling;
+    sweep->step.y = 0;
+    state->vel.y = 0;
+}
+
+static BodySweep begin_sweep(Fighter *fighter, const Room *room, f32 dt)
+{
+    FighterState *state = &fighter->state;
+    f32 dx = state->vel.x * dt, dy = state->vel.y * dt;
+    Vec2 start = {state->pos.x - dx, state->pos.y - dy};
+    bool under_low_ceiling =
+        room_body_hits(room, start.x, start.y) &&
+        !room_body_hits_shape(room, start.x, start.y + PLAYER_HEIGHT / 2, PLAYER_HEIGHT / 2);
+    if (under_low_ceiling)
+        state->crouching = true;
+
+    f32 offset = fighter_get_body_rect(fighter).y - state->pos.y;
+    i32 steps = (i32)fmaxf(1, ceilf(fmaxf(fabsf(dx), fabsf(dy)) / SWEEP_STEP));
+    return (BodySweep){.pos = start,
+                       .step = {dx / steps, dy / steps},
+                       .body_offset = offset,
+                       .body_height = PLAYER_HEIGHT - offset,
+                       .step_count = steps};
+}
+
+static void apply_surface_contact(FighterState *state)
+{
+    if (state->grounded)
+        state->coyote_time = DEFAULT_COYOTE_TIME;
+    else if (state->wall_direction && state->wall_jump_lock <= 0)
+        state->vel.y = state->climbing ? WALL_CLIMB_SPEED : fminf(state->vel.y, WALL_SLIDE_SPEED);
+}
+
+void fighter_resolve_world_collision(Fighter *fighter, const Room *room, f32 dt)
+{
+    FighterState *state = &fighter->state;
+    if (!state->alive || dt <= 0)
+        return;
+    BodySweep sweep = begin_sweep(fighter, room, dt);
+    state->wall_direction = 0;
+    for (i32 i = 0; i < sweep.step_count; i++)
+    {
+        sweep_horizontally(&sweep, state, room);
+        sweep_vertically(&sweep, state, room);
+    }
+    state->pos.x = clampf(sweep.pos.x, 0, room->width_tiles * TILE_SIZE - PLAYER_WIDTH);
+    state->pos.y = sweep.pos.y;
+    state->grounded = sweep.grounded;
+    apply_surface_contact(state);
+
+    if (body_overlaps_tile(room, sweep.pos.x, sweep.pos.y, PLAYER_HEIGHT, TILE_HAZARD))
+    {
+        state->alive = false;
+        state->action = FIGHTER_ACTION_DEAD;
+    }
 }

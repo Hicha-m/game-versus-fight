@@ -18,11 +18,18 @@ add_library(game_core STATIC
     src/game/arena/arena.c
     src/game/arena/arena_gen.c
     src/game/arena/arena_validate.c
-    src/game/combat/combat.c
-    src/game/combat/character.c
-    src/game/combat/physics.c
-    src/game/combat/attacks.c
     src/game/combat/action_state.c
+    src/game/combat/blade.c
+    src/game/combat/combat.c
+    src/game/combat/commands.c
+    src/game/combat/deaths.c
+    src/game/combat/fighter_state.c
+    src/game/combat/ground_swords.c
+    src/game/combat/movement.c
+    src/game/combat/physics.c
+    src/game/combat/respawn.c
+    src/game/combat/strikes.c
+    src/game/combat/thrown_swords.c
     src/game/combat/traversal.c
     src/game/ai/ai.c
     src/game/game.c
