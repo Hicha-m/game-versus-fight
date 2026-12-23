@@ -10,7 +10,7 @@
 #include "render/render.h"
 #include "render/assets_private.h"
 
-static void menu_and_config(void)
+static void menu_key_capture(void)
 {
     MenuContext menu = {0}, other = {0};
     assert(menu_init(&menu));
@@ -44,6 +44,12 @@ static void menu_and_config(void)
     menu.pending_action = MENU_ACTION_QUIT;
     assert(menu_get_action(&other) == MENU_ACTION_NONE);
     assert(menu_get_action(&menu) == MENU_ACTION_QUIT);
+    remove(CONFIG_FILENAME);
+}
+
+static void config_files(void)
+{
+    GameConfig loaded;
     const char *invalid[] = {"{", "{\"audio\":{\"master_volume\":nan}}",
                              "{\"player1\":{\"key_-1\":8}}", "{\"player1\":{\"key_0\":9999}}",
                              "{\"audio\":{\"master_volume\":0.5,}}"};
@@ -94,7 +100,7 @@ static void terrain(void)
     remove(CONFIG_FILENAME);
 }
 
-static void combat_and_ai(void)
+static void crossed_thrusts_give_no_advantage(void)
 {
     Game g = {0};
     assert(game_init(&g));
@@ -120,13 +126,30 @@ static void combat_and_ai(void)
            g.room_push_direction == 0);
     game_start_match(&g);
     assert(g.match_stats.kills[0] == 0);
-    g.combat.fighters[0].state.grounded = true;
+    game_shutdown(&g);
+    remove(CONFIG_FILENAME);
+}
+
+static void roll_ignores_new_commands(void)
+{
+    Game g = {0};
+    assert(game_init(&g));
+    game_start_match(&g);
     PlayerCommand roll = {.roll_pressed = true};
     fighter_apply_command(&g.combat.fighters[0], &roll, FIXED_DT);
     assert(g.combat.fighters[0].state.action == FIGHTER_ACTION_ROLL);
     PlayerCommand idle = {0};
     fighter_apply_command(&g.combat.fighters[0], &idle, FIXED_DT);
     assert(g.combat.fighters[0].state.action == FIGHTER_ACTION_ROLL);
+    game_shutdown(&g);
+    remove(CONFIG_FILENAME);
+}
+
+static void ai_algorithms(void)
+{
+    Game g = {0};
+    assert(game_init(&g));
+    game_start_match(&g);
     for (i32 algorithm = AI_ALGO_SCRIPTED; algorithm <= AI_ALGO_MINIMAX_ALPHA_BETA; algorithm++)
     {
         AIController ai;
@@ -153,6 +176,16 @@ static void combat_and_ai(void)
     assert(m.right_pressed == b.right_pressed && m.left_pressed == b.left_pressed &&
            m.target_sword_line == b.target_sword_line && m.thrust_pressed == b.thrust_pressed);
     assert(alpha.metrics.nodes_expanded <= minimax.metrics.nodes_expanded);
+    game_shutdown(&g);
+    remove(CONFIG_FILENAME);
+}
+
+static void last_exit_gives_victory(void)
+{
+    Game g = {0};
+    FrameInput in = {0};
+    assert(game_init(&g));
+    game_start_match(&g);
     g.combat.runner_index = 0;
     g.room_push_direction = 1;
     g.arena.current_room = ROOM_COUNT - 1;
@@ -166,7 +199,7 @@ static void combat_and_ai(void)
     remove(CONFIG_FILENAME);
 }
 
-static void physics_and_unarmed(void)
+static void ceiling_stops_a_jump(void)
 {
     Room room = {0};
     room.width_tiles = 40;
@@ -185,7 +218,17 @@ static void physics_and_unarmed(void)
         fighter_resolve_world_collision(&f, &room, FIXED_DT);
     }
     assert(f.state.pos.y >= 256 && f.state.vel.y >= 0);
-    memset(room.tiles, 0, sizeof(room.tiles));
+}
+
+static void platforms_and_hazards(void)
+{
+    Room room = {0};
+    room.width_tiles = 40;
+    room.height_tiles = 22;
+    Fighter f = {0};
+    f.state.alive = true;
+    f.stats =
+        (FighterStats){PLAYER_MOVE_SPEED, PLAYER_JUMP_SPEED, PLAYER_GRAVITY, PLAYER_MAX_FALL_SPEED};
     room.tiles[10][4] = TILE_PLATFORM;
     f.state.pos = (Vec2){128, 340};
     f.state.vel.y = -620;
@@ -210,6 +253,10 @@ static void physics_and_unarmed(void)
     f.state.vel = (Vec2){0, 0};
     fighter_resolve_world_collision(&f, &room, FIXED_DT);
     assert(!f.state.alive);
+}
+
+static void unarmed_fight(void)
+{
     Arena arena;
     arena_init(&arena);
     arena_build_default(&arena);
@@ -231,6 +278,15 @@ static void physics_and_unarmed(void)
     combat.fighters[0].state.is_attacking = true;
     combat_resolve_attacks(&combat);
     assert(!combat.fighters[1].state.alive);
+}
+
+static void roll_ends(void)
+{
+    Arena arena;
+    arena_init(&arena);
+    arena_build_default(&arena);
+    CombatState combat;
+    combat_init(&combat);
     combat_reset_round(&combat, &arena);
     PlayerCommand roll = {.roll_pressed = true};
     combat.fighters[0].state.grounded = true;
@@ -241,12 +297,18 @@ static void physics_and_unarmed(void)
     assert(combat.fighters[0].state.action != FIGHTER_ACTION_ROLL);
 }
 
-static void render_audio(void)
+static Engine *open_engine(void)
 {
     EngineConfig config = {
         .title = "Audit integration", .window_width = 1280, .window_height = 720};
     Engine *engine = engine_create(&config);
     assert(engine);
+    return engine;
+}
+
+static void audio_volume(void)
+{
+    Engine *engine = open_engine();
     assert(engine->audio);
     SDL_PauseAudioStreamDevice(engine->audio);
     SDL_ClearAudioStream(engine->audio);
@@ -267,6 +329,12 @@ static void render_audio(void)
         if (fabsf(samples[i]) > 0.001f)
             audible = true;
     assert(audible);
+    engine_destroy(engine);
+}
+
+static void rendering(void)
+{
+    Engine *engine = open_engine();
     RenderContext render = {0};
     assert(render_init(&render, engine));
     assert(assets_animation(0, 0, true));
@@ -302,13 +370,22 @@ static void render_audio(void)
     engine_destroy(engine);
     remove(CONFIG_FILENAME);
 }
+
 int main(void)
 {
-    physics_and_unarmed();
-    menu_and_config();
-    combat_and_ai();
+    ceiling_stops_a_jump();
+    platforms_and_hazards();
+    unarmed_fight();
+    roll_ends();
+    menu_key_capture();
+    config_files();
+    crossed_thrusts_give_no_advantage();
+    roll_ignores_new_commands();
+    ai_algorithms();
+    last_exit_gives_victory();
     terrain();
-    render_audio();
+    audio_volume();
+    rendering();
     puts("Audit acceptance checks passed");
     return 0;
 }
