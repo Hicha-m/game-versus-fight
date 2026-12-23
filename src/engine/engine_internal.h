@@ -18,6 +18,7 @@ struct Engine
     f32 effect_frequency;
 
     u16 keybinds[MAX_PLAYERS][ACTION_COUNT];
+    bool key_events[KEY_CODE_LIMIT];
     FrameInput previous_input;
 };
 

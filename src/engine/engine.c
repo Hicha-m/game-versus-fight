@@ -86,8 +86,8 @@ static void handle_event(Engine *engine, const SDL_Event *event, FrameInput *out
     if (event->type != SDL_EVENT_KEY_DOWN || event->key.repeat)
         return;
     out_input->key_pressed = (u16)event->key.scancode;
-    if (event->key.scancode == SDL_SCANCODE_F11)
-        engine_set_fullscreen(engine, !is_window_fullscreen(engine));
+    if (event->key.scancode < KEY_CODE_LIMIT)
+        engine->key_events[event->key.scancode] = true;
 }
 
 void engine_poll_input(Engine *engine, FrameInput *out_input)
@@ -96,6 +96,7 @@ void engine_poll_input(Engine *engine, FrameInput *out_input)
         return;
     engine->frame_start = SDL_GetTicksNS();
     input_reset_frame(out_input);
+    memset(engine->key_events, 0, sizeof(engine->key_events));
     SDL_Event event;
     while (SDL_PollEvent(&event))
         handle_event(engine, &event, out_input);
