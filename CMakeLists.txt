@@ -20,6 +20,7 @@ add_library(game_core STATIC
     src/game/arena/arena_validate.c
     src/game/combat/action_state.c
     src/game/combat/blade.c
+    src/game/combat/body_contact.c
     src/game/combat/combat.c
     src/game/combat/commands.c
     src/game/combat/deaths.c

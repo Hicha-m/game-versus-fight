@@ -39,6 +39,7 @@ bool blade_is_striking(const Fighter *fighter);
 bool blade_touches_body(const Fighter *owner, const Fighter *target);
 bool blades_on_same_line(const Fighter *first, const Fighter *second);
 
+void combat_separate_bodies(CombatState *combat, const Room *room);
 void combat_resolve_attacks(CombatState *combat);
 
 void combat_try_spawn_throw(CombatState *combat, i32 fighter_index, const PlayerCommand *cmd);
