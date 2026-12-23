@@ -128,6 +128,32 @@ static int test_parried_attacker_recovers_guard(void)
     return 0;
 }
 
+static int test_standing_bodies_do_not_cross(void)
+{
+    PlayerCommand run_right = {.right_pressed = true};
+    prepare_duel(200, 300);
+    fighter(0)->has_sword = fighter(1)->has_sword = false;
+    for (i32 i = 0; i < 60; i++)
+        step(&run_right, &idle);
+    TEST_ASSERT_EQ_INT(300, (int)fighter(1)->pos.x);
+    TEST_ASSERT_TRUE(fighter(0)->pos.x + PLAYER_WIDTH <= fighter(1)->pos.x + 0.5f);
+    return 0;
+}
+
+static int test_roll_passes_through_a_standing_body(void)
+{
+    PlayerCommand run_right = {.right_pressed = true};
+    PlayerCommand roll_right = {.right_pressed = true, .crouch_held = true, .roll_pressed = true};
+    prepare_duel(200, 260);
+    fighter(0)->has_sword = fighter(1)->has_sword = false;
+    for (i32 i = 0; i < 40; i++)
+        step(&roll_right, &idle);
+    for (i32 i = 0; i < 20; i++)
+        step(&run_right, &idle);
+    TEST_ASSERT_TRUE(fighter(0)->pos.x > fighter(1)->pos.x + PLAYER_WIDTH);
+    return 0;
+}
+
 static int test_sword_dropped_at_a_ledge_stays_on_it(void)
 {
     prepare_duel(200, 900);
@@ -293,6 +319,8 @@ int run_rules_tests(void)
         {"parry_pushes_attacker_back", test_parry_pushes_attacker_back},
         {"parry_opens_attacker_to_a_riposte", test_parry_opens_attacker_to_a_riposte},
         {"parried_attacker_recovers_guard", test_parried_attacker_recovers_guard},
+        {"standing_bodies_do_not_cross", test_standing_bodies_do_not_cross},
+        {"roll_passes_through_a_standing_body", test_roll_passes_through_a_standing_body},
         {"sword_dropped_at_a_ledge_stays_on_it", test_sword_dropped_at_a_ledge_stays_on_it},
         {"sword_falling_into_a_pit_is_lost", test_sword_falling_into_a_pit_is_lost},
         {"new_sword_replaces_the_farthest_one", test_new_sword_replaces_the_farthest_one},

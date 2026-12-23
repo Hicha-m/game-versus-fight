@@ -82,6 +82,7 @@ void combat_step(CombatState *combat, Arena *arena, const PlayerCommand *p1_cmd,
     bool alive_before[MAX_PLAYERS] = {combat->fighters[0].state.alive,
                                       combat->fighters[1].state.alive};
     move_fighters(combat, room, dt);
+    combat_separate_bodies(combat, room);
     combat_update_ground_swords(combat, room, commands, dt);
     combat_update_thrown_sword_physics(combat, room, dt);
 
