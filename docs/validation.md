@@ -53,7 +53,7 @@ Six cibles : `nidhogg_tests`, `audit_tests`, `regression_tests`, `generation_tes
 `architecture_rules`. Elles passent en Debug, Release et sous ASan/UBSan sur Linux,
 en mode dummy pour la vidéo et l'audio.
 `audit_tests` ne saute pas silencieusement une absence de renderer/audio : elle échoue.
-Une capture de scène est produite dans `build/audit-work/audit-frame.bmp` et a été
+Une capture de scène est produite dans `build/audit_tests-work/audit-frame.bmp` et a été
 inspectée. Le menu de remappage et tous les états de combat passent par le renderer.
 
 ```sh

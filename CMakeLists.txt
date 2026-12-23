@@ -49,7 +49,6 @@ add_library(game_core STATIC
 
     src/utils/log.c
     src/utils/utils.c
-    src/utils/memory.c
 )
 
 target_include_directories(game_core PUBLIC
@@ -77,27 +76,46 @@ target_link_libraries(game_core PUBLIC SDL3::SDL3)
 if(SDL3_image_FOUND)
     target_link_libraries(game_core PUBLIC SDL3_image::SDL3_image)
     target_compile_definitions(game_core PUBLIC GAME_HAS_SDL3_IMAGE=1)
-    
+
     find_path(SDL3_IMAGE_INCLUDE_DIR NAMES SDL3_image/SDL_image.h SDL_image.h)
     if(SDL3_IMAGE_INCLUDE_DIR)
         target_compile_definitions(game_core PUBLIC GAME_HAS_SDL3_IMAGE_HEADER=1)
     endif()
-    
+
     message(STATUS "SDL3_image found - PNG support enabled")
 else()
     message(STATUS "SDL3_image not found - using BMP fallback only")
 endif()
 
-if(NOT MSVC AND NOT WIN32)  
-    target_link_libraries(game_core PUBLIC m)  
-endif()  
+if(NOT MSVC AND NOT WIN32)
+    target_link_libraries(game_core PUBLIC m)
+endif()
 
 option(GAME_BUILD_TESTS "Build regression and integration tests" ON)
 
-if (GAME_BUILD_TESTS)
+function(add_game_test name)
+    add_executable(${name} ${ARGN})
+    target_link_libraries(${name} PRIVATE game_core)
+    if(MSVC)
+        target_compile_options(${name} PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(${name} PRIVATE -UNDEBUG)
+    endif()
+
+    set(work_directory ${CMAKE_CURRENT_BINARY_DIR}/${name}-work)
+    file(MAKE_DIRECTORY ${work_directory})
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES
+        WORKING_DIRECTORY ${work_directory}
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy"
+        TIMEOUT 120
+    )
+endfunction()
+
+if(GAME_BUILD_TESTS)
     enable_testing()
 
-    add_executable(game_tests
+    add_game_test(game_tests
         tests/test_main.c
         tests/test_ai.c
         tests/test_arena.c
@@ -105,42 +123,13 @@ if (GAME_BUILD_TESTS)
         tests/test_engine.c
         tests/test_game.c
     )
-
-    target_link_libraries(game_tests PRIVATE game_core)
-
-    add_executable(nidhogg_tests tests/test_nidhogg.c)
-    target_link_libraries(nidhogg_tests PRIVATE game_core)
-    add_test(NAME nidhogg_tests COMMAND nidhogg_tests)
-    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/comparison-work)
-    set_tests_properties(nidhogg_tests PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/comparison-work)
-
-    add_executable(audit_tests tests/test_audit.c)
-    target_link_libraries(audit_tests PRIVATE game_core)
-    add_test(NAME audit_tests COMMAND audit_tests)
-    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/audit-work)
-    set_tests_properties(audit_tests PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/audit-work)
-
-    add_executable(regression_tests tests/test_regressions.c)
-    target_link_libraries(regression_tests PRIVATE game_core)
-    add_test(NAME regression_tests COMMAND regression_tests)
-    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/regression-work)
-    set_tests_properties(regression_tests PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/regression-work)
-    add_executable(generation_tests tests/test_generation.c)
-    target_link_libraries(generation_tests PRIVATE game_core)
-    add_test(NAME generation_tests COMMAND generation_tests)
-    add_test(NAME game_tests COMMAND game_tests)
-    add_test(NAME architecture_rules COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_architecture.sh)
-    set_tests_properties(nidhogg_tests audit_tests game_tests regression_tests generation_tests PROPERTIES
-        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy" TIMEOUT 120)
-    if(MSVC)
-        target_compile_options(nidhogg_tests PRIVATE /UNDEBUG)
-        target_compile_options(audit_tests PRIVATE /UNDEBUG)
-        target_compile_options(regression_tests PRIVATE /UNDEBUG)
-    else()
-        target_compile_options(nidhogg_tests PRIVATE -UNDEBUG)
-        target_compile_options(audit_tests PRIVATE -UNDEBUG)
-        target_compile_options(regression_tests PRIVATE -UNDEBUG)
-    endif()
+    add_game_test(nidhogg_tests tests/test_nidhogg.c)
+    add_game_test(audit_tests tests/test_audit.c)
+    add_game_test(regression_tests tests/test_regressions.c)
+    add_game_test(generation_tests tests/test_generation.c)
+    add_test(NAME architecture_rules
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_architecture.sh
+    )
 endif()
 
 add_custom_target(run_game

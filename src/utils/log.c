@@ -5,11 +5,6 @@
 
 static void log_vwrite(const char *level, const char *fmt, va_list args)
 {
-    if (!fmt)
-    {
-        return;
-    }
-
     fprintf(stderr, "[%s] ", level);
     vfprintf(stderr, fmt, args);
     fputc('\n', stderr);
