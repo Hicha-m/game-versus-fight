@@ -3,9 +3,11 @@
 #include "engine/input.h"
 #include "engine_internal.h"
 
-static InputState next_state(bool down, bool was_down)
+static InputState sample_key(const Engine *engine, const bool *keys, u16 key, bool was_down)
 {
-    return (InputState){.down = down, .pressed = down && !was_down, .released = !down && was_down};
+    bool pressed = engine->key_events[key];
+    bool down = keys[key] || pressed;
+    return (InputState){.down = down, .pressed = pressed, .released = was_down && !down};
 }
 
 void engine_sample_keyboard(Engine *engine, const bool *keys, FrameInput *out_input)
@@ -14,9 +16,9 @@ void engine_sample_keyboard(Engine *engine, const bool *keys, FrameInput *out_in
     for (i32 player = 0; player < MAX_PLAYERS; player++)
         for (i32 action = 0; action < ACTION_COUNT; action++)
             out_input->players[player].actions[action] =
-                next_state(keys[engine->keybinds[player][action]],
+                sample_key(engine, keys, engine->keybinds[player][action],
                            previous->players[player].actions[action].down);
-    out_input->pause = next_state(keys[KEY_CODE_ESCAPE], previous->pause.down);
+    out_input->pause = sample_key(engine, keys, KEY_CODE_ESCAPE, previous->pause.down);
     engine->previous_input = *out_input;
 }
 
@@ -39,8 +41,8 @@ void input_clear_edges(FrameInput *input)
 
 static void accumulate(InputState *accumulated, const InputState *sampled)
 {
-    accumulated->down = sampled->down;
     accumulated->pressed = accumulated->pressed || sampled->pressed;
+    accumulated->down = sampled->down || accumulated->pressed;
     accumulated->released = accumulated->released || sampled->released;
 }
 

@@ -82,6 +82,8 @@ static void collect_input(App *app)
     input_accumulate_frame(&app->input, &sampled);
     if (sampled.key_pressed == KEY_CODE_F3)
         app->render.debug_draw = !app->render.debug_draw;
+    if (sampled.key_pressed == KEY_CODE_F11)
+        app->game.menu.config.fullscreen = !app->game.menu.config.fullscreen;
 }
 
 static void run_simulation(App *app)
