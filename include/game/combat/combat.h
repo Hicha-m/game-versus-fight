@@ -91,6 +91,7 @@ typedef struct FighterState
     SwordLine sword_line;
 
     FighterAction action;
+    FighterAction animated_action;
     f32 action_time;
     f32 action_duration;
 
