@@ -33,7 +33,17 @@ add_library(game_core STATIC
     src/render/render.c
     src/render/render_menu.c
     src/render/render_victory.c
+    src/render/render_backdrop.c
+    src/render/render_camera.c
+    src/render/render_draw.c
+    src/render/render_fighters.c
+    src/render/render_hud.c
+    src/render/render_swords.c
+    src/render/render_tiles.c
     src/render/assets.c
+    src/render/clip_store.c
+    src/render/clip_table.c
+    src/render/fighter_pose.c
 
     src/utils/log.c
     src/utils/utils.c
@@ -108,6 +118,10 @@ if (GAME_BUILD_TESTS)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/audit-work)
     set_tests_properties(audit_tests PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/audit-work)
 
+    add_executable(animation_tests tests/test_animation.c)
+    target_link_libraries(animation_tests PRIVATE game_core)
+    add_test(NAME animation_tests COMMAND animation_tests)
+
     add_executable(regression_tests tests/test_regressions.c)
     target_link_libraries(regression_tests PRIVATE game_core)
     add_test(NAME regression_tests COMMAND regression_tests)
@@ -118,15 +132,17 @@ if (GAME_BUILD_TESTS)
     add_test(NAME generation_tests COMMAND generation_tests)
     add_test(NAME game_tests COMMAND game_tests)
     add_test(NAME architecture_rules COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_architecture.sh)
-    set_tests_properties(nidhogg_tests audit_tests game_tests regression_tests generation_tests PROPERTIES
+    set_tests_properties(nidhogg_tests audit_tests animation_tests game_tests regression_tests generation_tests PROPERTIES
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy" TIMEOUT 120)
     if(MSVC)
         target_compile_options(nidhogg_tests PRIVATE /UNDEBUG)
         target_compile_options(audit_tests PRIVATE /UNDEBUG)
+        target_compile_options(animation_tests PRIVATE /UNDEBUG)
         target_compile_options(regression_tests PRIVATE /UNDEBUG)
     else()
         target_compile_options(nidhogg_tests PRIVATE -UNDEBUG)
         target_compile_options(audit_tests PRIVATE -UNDEBUG)
+        target_compile_options(animation_tests PRIVATE -UNDEBUG)
         target_compile_options(regression_tests PRIVATE -UNDEBUG)
     endif()
 endif()

@@ -20,6 +20,7 @@ typedef struct RenderContext
     Camera camera;
     Vec2 camera_target;
     f32 camera_lerp_speed;
+    bool corpse_hidden[MAX_PLAYERS];
 } RenderContext;
 
 bool render_init(RenderContext *render, Engine *engine);
