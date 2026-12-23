@@ -2,9 +2,11 @@
 #include <string.h>
 
 #include "combat_internal.h"
+#include "utils/utils.h"
 
 #define RESPAWN_INVINCIBILITY 0.25f
-#define RESPAWN_DISTANCE_FROM_RUNNER 220.0f
+#define RESPAWN_DISTANCE 220.0f
+#define RESPAWN_CLEARANCE 110.0f
 #define RESPAWN_ROOM_MARGIN 32.0f
 
 void fighter_reset_state(Fighter *fighter)
@@ -25,25 +27,41 @@ void fighter_place_at_spawn(Fighter *fighter, const Room *room, i32 fighter_inde
     fighter->state.facing_right = is_attacker;
 }
 
-static void place_ahead_of_runner(CombatState *combat, const Room *room, i32 fighter_index)
+static bool place_near(FighterState *state, const FighterState *opponent, const Room *room, f32 x)
 {
-    i32 runner = combat->runner_index;
-    FighterState *state = &combat->fighters[fighter_index].state;
-    f32 distance = runner == 0 ? RESPAWN_DISTANCE_FROM_RUNNER : -RESPAWN_DISTANCE_FROM_RUNNER;
     f32 max_x = room->width_tiles * TILE_SIZE - PLAYER_WIDTH - RESPAWN_ROOM_MARGIN;
-    f32 x = combat->fighters[runner].state.pos.x + distance;
-    combat_safe_spawn(room, fmaxf(RESPAWN_ROOM_MARGIN, fminf(x, max_x)), &state->pos);
-    state->facing_right = runner != 0;
+    Vec2 pos;
+    if (!combat_safe_spawn(room, clampf(x, RESPAWN_ROOM_MARGIN, max_x), &pos) ||
+        fabsf(pos.x - opponent->pos.x) < RESPAWN_CLEARANCE)
+        return false;
+    state->pos = pos;
+    return true;
+}
+
+static void place_away_from_opponent(FighterState *state, const FighterState *opponent,
+                                     const Room *room, i32 fighter_index)
+{
+    f32 toward_own_side = fighter_index == 0 ? -RESPAWN_DISTANCE : RESPAWN_DISTANCE;
+    if (!place_near(state, opponent, room, opponent->pos.x + toward_own_side))
+        place_near(state, opponent, room, opponent->pos.x - toward_own_side);
 }
 
 static void respawn_fighter(CombatState *combat, const Room *room, i32 fighter_index)
 {
     Fighter *fighter = &combat->fighters[fighter_index];
+    FighterState *state = &fighter->state;
+    const FighterState *opponent = &combat->fighters[1 - fighter_index].state;
     fighter_reset_state(fighter);
-    fighter->state.invincibility_timer = RESPAWN_INVINCIBILITY;
+    state->invincibility_timer = RESPAWN_INVINCIBILITY;
     fighter_place_at_spawn(fighter, room, fighter_index);
-    if (combat->runner_index >= 0 && combat->runner_index != fighter_index)
-        place_ahead_of_runner(combat, room, fighter_index);
+    if (!opponent->alive)
+        return;
+
+    bool opponent_runs = combat->runner_index == 1 - fighter_index;
+    bool spawn_is_taken = fabsf(state->pos.x - opponent->pos.x) < RESPAWN_CLEARANCE;
+    if (opponent_runs || spawn_is_taken)
+        place_away_from_opponent(state, opponent, room, fighter_index);
+    state->facing_right = state->pos.x < opponent->pos.x;
 }
 
 void combat_update_respawns(CombatState *combat, const Room *room, f32 dt)
