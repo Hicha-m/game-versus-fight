@@ -32,13 +32,14 @@ static void place_runner_at_entry(FighterState *runner, const Room *room, bool f
     combat_safe_spawn(room, runner->pos.x, &runner->pos);
 }
 
-static void send_defender_to_respawn(CombatState *combat, i32 defender)
+static void send_defender_to_respawn(CombatState *combat, const Room *room, i32 defender)
 {
     FighterState *state = &combat->fighters[defender].state;
     if (state->alive)
         combat->respawn_timers[defender] = 0;
     state->alive = false;
     state->action = FIGHTER_ACTION_DEAD;
+    state->pos.y = (f32)(room->height_tiles * TILE_SIZE);
 }
 
 static void clear_loose_swords(CombatState *combat)
@@ -58,7 +59,7 @@ void game_handle_room_transitions(Game *game)
     game->match_stats.room_progress = game->arena.current_room;
     combat->runner_index = runner;
     place_runner_at_entry(&combat->fighters[runner].state, room, runner == 0);
-    send_defender_to_respawn(combat, 1 - runner);
+    send_defender_to_respawn(combat, room, 1 - runner);
     clear_loose_swords(combat);
 }
 

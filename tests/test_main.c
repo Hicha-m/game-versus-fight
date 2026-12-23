@@ -5,6 +5,7 @@ int run_arena_tests(void);
 int run_combat_tests(void);
 int run_engine_tests(void);
 int run_game_tests(void);
+int run_rules_tests(void);
 
 int run_test_cases(const char *suite_name, const TestCase *cases, int count)
 {
@@ -36,6 +37,7 @@ int main(void)
     failures += run_combat_tests();
     failures += run_engine_tests();
     failures += run_game_tests();
+    failures += run_rules_tests();
 
     if (failures == 0)
     {

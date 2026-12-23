@@ -122,6 +122,7 @@ if(GAME_BUILD_TESTS)
         tests/test_combat.c
         tests/test_engine.c
         tests/test_game.c
+        tests/test_rules.c
     )
     add_game_test(nidhogg_tests tests/test_nidhogg.c)
     add_game_test(audit_tests tests/test_audit.c)
