@@ -3,7 +3,6 @@
 #include "combat_internal.h"
 #include "utils/utils.h"
 
-#define SPAWN_GAP 2.0f
 #define FLIGHT_STEP 4.0f
 #define OWNER_SAFE_TIME 0.12f
 #define DEFLECT_TOLERANCE_Y 24.0f
@@ -36,12 +35,11 @@ void combat_try_spawn_throw(CombatState *combat, i32 fighter_index, const Player
         return;
 
     bool to_the_right = state->facing_right;
-    f32 hand_x = to_the_right ? state->pos.x + PLAYER_WIDTH + SPAWN_GAP : state->pos.x - SPAWN_GAP;
     *sword = (ThrownSword){
         .active = true,
         .owner_index = fighter_index,
         .line = state->sword_line,
-        .pos = {hand_x, combat_sword_y(fighter)},
+        .pos = {state->pos.x + PLAYER_WIDTH / 2, combat_sword_y(fighter)},
         .vel = {to_the_right ? THROW_PROJECTILE_SPEED_X : -THROW_PROJECTILE_SPEED_X, 0},
         .rotation_deg = to_the_right ? 0.0f : 180.0f,
     };
@@ -65,10 +63,11 @@ static FlightContact flight_contact(const Room *room, Vec2 before, const ThrownS
     return tile == TILE_SOLID || on_platform || outside ? FLIGHT_STOPPED : FLIGHT_FREE;
 }
 
-static void drop_after_impact(CombatState *combat, const Room *room, Vec2 impact)
+static void drop_after_impact(CombatState *combat, const Room *room, Vec2 impact, bool to_the_right)
 {
     f32 max_x = room->width_tiles * TILE_SIZE - PLAYER_WIDTH;
-    Vec2 resting = {clampf(impact.x, 0, max_x), fmaxf(0, impact.y) - PLAYER_HEIGHT};
+    f32 left = to_the_right ? impact.x - PLAYER_WIDTH : impact.x;
+    Vec2 resting = {clampf(left, 0, max_x), fmaxf(0, impact.y) - PLAYER_HEIGHT};
     combat_drop_sword(combat, resting);
 }
 
@@ -87,7 +86,7 @@ static void fly(CombatState *combat, const Room *room, ThrownSword *sword, f32 d
         if (contact == FLIGHT_FREE)
             continue;
         if (contact == FLIGHT_STOPPED)
-            drop_after_impact(combat, room, before);
+            drop_after_impact(combat, room, before, sword->vel.x > 0);
         sword->active = false;
         return;
     }
@@ -136,7 +135,8 @@ static void resolve_hits(CombatState *combat, ThrownSword *sword)
         if (deflects(target, sword))
         {
             target->state.is_parrying = true;
-            combat_drop_sword(combat, (Vec2){sword->pos.x, sword->pos.y - PLAYER_HEIGHT});
+            combat_drop_sword(
+                combat, (Vec2){sword->pos.x - PLAYER_WIDTH / 2, sword->pos.y - PLAYER_HEIGHT});
             combat_emit(combat, COMBAT_EVENT_PARRY, i, sword->owner_index);
             return;
         }

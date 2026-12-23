@@ -67,7 +67,7 @@ static bool supports_feet(TileType tile)
     return tile == TILE_SOLID || tile == TILE_PLATFORM || tile == TILE_CLOUD;
 }
 
-static bool find_landing(const Room *room, f32 x, f32 from_y, f32 to_y, f32 *landing_y)
+bool room_find_landing(const Room *room, f32 x, f32 from_y, f32 to_y, f32 *landing_y)
 {
     i32 row = tile_at(to_y + PLAYER_HEIGHT + EDGE_EPSILON);
     f32 surface = (f32)(row * TILE_SIZE);
@@ -100,7 +100,7 @@ static void sweep_vertically(BodySweep *sweep, FighterState *state, const Room *
 {
     f32 next_y = sweep->pos.y + sweep->step.y;
     bool falling = sweep->step.y >= 0;
-    bool landed = falling && find_landing(room, sweep->pos.x, sweep->pos.y, next_y, &next_y);
+    bool landed = falling && room_find_landing(room, sweep->pos.x, sweep->pos.y, next_y, &next_y);
     bool blocked = !landed && room_body_hits_shape(room, sweep->pos.x, next_y + sweep->body_offset,
                                                    sweep->body_height);
     if (!blocked)

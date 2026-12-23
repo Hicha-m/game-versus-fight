@@ -31,6 +31,7 @@ void fighter_integrate_velocity(Fighter *fighter, f32 dt);
 void fighter_resolve_world_collision(Fighter *fighter, const Room *room, f32 dt);
 bool room_body_hits_shape(const Room *room, f32 x, f32 y, f32 height);
 bool room_body_hits(const Room *room, f32 x, f32 y);
+bool room_find_landing(const Room *room, f32 x, f32 from_y, f32 to_y, f32 *landing_y);
 
 bool blade_is_lethal(const Fighter *fighter);
 bool blade_is_striking(const Fighter *fighter);
