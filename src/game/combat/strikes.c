@@ -2,7 +2,8 @@
 
 #include "combat_internal.h"
 
-#define PARRY_RECOIL_SPEED 90.0f
+#define PARRY_RECOIL_SPEED 120.0f
+#define PARRY_RECOVERY_DURATION 0.30f
 #define PUNCH_KNOCKBACK_SPEED 120.0f
 #define PUNCH_COMBO_WINDOW 0.8f
 #define PUNCHES_TO_KNOCK_DOWN 2
@@ -73,7 +74,7 @@ static void parry(CombatState *combat, i32 attacker_index)
     FighterState *defender = &combat->fighters[1 - attacker_index].state;
     attacker->is_attacking = false;
     attacker->vel.x = attacker->facing_right ? -PARRY_RECOIL_SPEED : PARRY_RECOIL_SPEED;
-    defender->vel.x = -attacker->vel.x;
+    attacker->parry_recovery_timer = PARRY_RECOVERY_DURATION;
     defender->is_parrying = true;
     combat_emit(combat, COMBAT_EVENT_PARRY, 1 - attacker_index, attacker_index);
 }

@@ -61,6 +61,7 @@ void fighter_update_timers(Fighter *fighter, f32 dt)
     state->guard_changed = false;
     state->wall_jump_lock = count_down(state->wall_jump_lock, dt);
     state->attack_cooldown = count_down(state->attack_cooldown, dt);
+    state->parry_recovery_timer = count_down(state->parry_recovery_timer, dt);
     state->invincibility_timer = count_down(state->invincibility_timer, dt);
     state->punch_timer = count_down(state->punch_timer, dt);
     if (state->punch_timer == 0)
