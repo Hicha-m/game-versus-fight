@@ -11,6 +11,17 @@
 #define EXECUTION_RANGE 24.0f
 #define DISARM_CROSSING_OVERLAP 12.0f
 
+typedef enum StrikeOutcome
+{
+    STRIKE_MISSES,
+    STRIKE_PARRIED,
+    STRIKE_KILLS,
+    STRIKE_EXECUTES,
+    STRIKE_KICKS,
+    STRIKE_PUNCHES,
+    STRIKE_WASTED
+} StrikeOutcome;
+
 static bool is_facing(const Fighter *fighter, const Fighter *target)
 {
     return fighter->state.facing_right ? target->state.pos.x > fighter->state.pos.x
@@ -56,23 +67,15 @@ static bool is_kick(const Fighter *attacker)
            attacker->state.action == FIGHTER_ACTION_DIVE_KICK;
 }
 
-static void resolve_thrust(CombatState *combat, i32 attacker_index)
+static void parry(CombatState *combat, i32 attacker_index)
 {
-    i32 defender_index = 1 - attacker_index;
-    Fighter *attacker = &combat->fighters[attacker_index];
-    Fighter *defender = &combat->fighters[defender_index];
-    bool parried = blade_is_lethal(defender) && blades_on_same_line(attacker, defender) &&
-                   is_facing(defender, attacker);
-    if (!parried)
-    {
-        combat_record_kill(combat, attacker_index, defender_index, true);
-        return;
-    }
-    attacker->state.is_attacking = false;
-    attacker->state.vel.x = attacker->state.facing_right ? -PARRY_RECOIL_SPEED : PARRY_RECOIL_SPEED;
-    defender->state.vel.x = -attacker->state.vel.x;
-    defender->state.is_parrying = true;
-    combat_emit(combat, COMBAT_EVENT_PARRY, defender_index, attacker_index);
+    FighterState *attacker = &combat->fighters[attacker_index].state;
+    FighterState *defender = &combat->fighters[1 - attacker_index].state;
+    attacker->is_attacking = false;
+    attacker->vel.x = attacker->facing_right ? -PARRY_RECOIL_SPEED : PARRY_RECOIL_SPEED;
+    defender->vel.x = -attacker->vel.x;
+    defender->is_parrying = true;
+    combat_emit(combat, COMBAT_EVENT_PARRY, 1 - attacker_index, attacker_index);
 }
 
 static void disarm(CombatState *combat, i32 actor, i32 target)
@@ -82,15 +85,6 @@ static void disarm(CombatState *combat, i32 actor, i32 target)
     state->has_sword = false;
     state->is_attacking = false;
     combat_emit(combat, COMBAT_EVENT_DISARM, actor, target);
-}
-
-static void hit_knocked_down(CombatState *combat, i32 attacker_index)
-{
-    i32 defender_index = 1 - attacker_index;
-    FighterState *attacker = &combat->fighters[attacker_index].state;
-    f32 distance = fabsf(attacker->pos.x - combat->fighters[defender_index].state.pos.x);
-    if (attacker->crouching || distance < EXECUTION_RANGE)
-        combat_record_kill(combat, attacker_index, defender_index, true);
 }
 
 static void punch(CombatState *combat, i32 attacker_index, bool kick)
@@ -110,28 +104,44 @@ static void punch(CombatState *combat, i32 attacker_index, bool kick)
     defender->vel.x = attacker->facing_right ? PUNCH_KNOCKBACK_SPEED : -PUNCH_KNOCKBACK_SPEED;
 }
 
-static void resolve_strike(CombatState *combat, i32 attacker_index)
+static StrikeOutcome thrust_outcome(const Fighter *attacker, const Fighter *defender)
 {
-    Fighter *attacker = &combat->fighters[attacker_index];
-    const Fighter *defender = &combat->fighters[1 - attacker_index];
-    bool kick = is_kick(attacker);
-    bool uses_blade = !kick && blade_is_lethal(attacker);
+    if (!blade_touches_body(attacker, defender))
+        return STRIKE_MISSES;
+    bool parried = blade_is_lethal(defender) && blades_on_same_line(attacker, defender) &&
+                   is_facing(defender, attacker);
+    return parried ? STRIKE_PARRIED : STRIKE_KILLS;
+}
+
+static StrikeOutcome strike_outcome(const Fighter *attacker, const Fighter *defender)
+{
     if (!blade_is_striking(attacker) || attacker->state.is_stunned ||
         defender->state.invincibility_timer > 0)
-        return;
-    if (uses_blade)
-    {
-        if (blade_touches_body(attacker, defender))
-            resolve_thrust(combat, attacker_index);
-        return;
-    }
+        return STRIKE_MISSES;
+    bool kick = is_kick(attacker);
+    if (!kick && blade_is_lethal(attacker))
+        return thrust_outcome(attacker, defender);
     if (!punch_reaches(attacker, defender))
+        return STRIKE_MISSES;
+    if (!defender->state.knocked_down)
+        return kick ? STRIKE_KICKS : STRIKE_PUNCHES;
+    f32 distance = fabsf(attacker->state.pos.x - defender->state.pos.x);
+    return attacker->state.crouching || distance < EXECUTION_RANGE ? STRIKE_EXECUTES
+                                                                   : STRIKE_WASTED;
+}
+
+static void apply_strike(CombatState *combat, i32 attacker_index, StrikeOutcome outcome)
+{
+    if (outcome == STRIKE_MISSES)
         return;
-    if (defender->state.knocked_down)
-        hit_knocked_down(combat, attacker_index);
-    else
-        punch(combat, attacker_index, kick);
-    attacker->state.is_attacking = false;
+    if (outcome == STRIKE_PARRIED)
+        parry(combat, attacker_index);
+    if (outcome == STRIKE_KILLS || outcome == STRIKE_EXECUTES)
+        combat_record_kill(combat, attacker_index, 1 - attacker_index, true);
+    if (outcome == STRIKE_PUNCHES || outcome == STRIKE_KICKS)
+        punch(combat, attacker_index, outcome == STRIKE_KICKS);
+    if (outcome != STRIKE_KILLS)
+        combat->fighters[attacker_index].state.is_attacking = false;
 }
 
 static bool crosses_guard(const Fighter *actor, const Fighter *target)
@@ -164,76 +174,30 @@ static bool both_alive(const CombatState *combat)
 
 static void resolve_impalements(CombatState *combat)
 {
+    const Fighter *fighters = combat->fighters;
+    bool impaled[MAX_PLAYERS] = {is_impaled(&fighters[0], &fighters[1]),
+                                 is_impaled(&fighters[1], &fighters[0])};
     for (i32 i = 0; i < MAX_PLAYERS; i++)
-        if (both_alive(combat) && is_impaled(&combat->fighters[i], &combat->fighters[1 - i]))
+        if (impaled[i])
             combat_record_kill(combat, 1 - i, i, true);
 }
 
-static bool is_disabled(const FighterState *state)
+static void resolve_strikes(CombatState *combat)
 {
-    return state->is_stunned || !state->has_sword;
-}
-
-static FighterState merge_states(const FighterState *current, const FighterState *after_first,
-                                 const FighterState *after_second)
-{
-    if (!after_first->alive)
-        return *after_first;
-    if (!after_second->alive)
-        return *after_second;
-    if (is_disabled(after_first))
-        return *after_first;
-    if (is_disabled(after_second))
-        return *after_second;
-    FighterState merged = *current;
-    merged.is_parrying = after_first->is_parrying || after_second->is_parrying;
-    merged.is_attacking = after_first->is_attacking && after_second->is_attacking;
-    return merged;
-}
-
-static void replay_events(CombatState *combat, const CombatState *result,
-                          const CombatState *other_result)
-{
-    for (i32 i = 0; i < result->event_count; i++)
-    {
-        CombatEvent event = result->events[i];
-        const FighterState *target = &other_result->fighters[event.target].state;
-        combat_emit(combat, event.type, event.actor, event.target);
-        if (event.type != COMBAT_EVENT_PARRY && target->has_sword)
-            combat_drop_sword(combat, target->pos);
-        if (event.type != COMBAT_EVENT_DEATH)
-            continue;
-        combat->kill_happened = true;
-        combat->kill_attacker_index = event.actor;
-        combat->kill_victim_index = event.target;
-        combat->kill_counts_for_progress = true;
-    }
-}
-
-static CombatState result_of_strike(const CombatState *combat, i32 attacker_index)
-{
-    CombatState result = *combat;
-    result.event_count = 0;
-    if (result.fighters[attacker_index].state.is_attacking)
-        resolve_strike(&result, attacker_index);
-    return result;
+    const Fighter *fighters = combat->fighters;
+    StrikeOutcome outcomes[MAX_PLAYERS] = {strike_outcome(&fighters[0], &fighters[1]),
+                                           strike_outcome(&fighters[1], &fighters[0])};
+    for (i32 i = 0; i < MAX_PLAYERS; i++)
+        apply_strike(combat, i, outcomes[i]);
 }
 
 void combat_resolve_attacks(CombatState *combat)
 {
-    if (resolve_guard_crossing(combat))
+    if (!both_alive(combat) || resolve_guard_crossing(combat))
         return;
     resolve_impalements(combat);
-    if (!both_alive(combat))
-        return;
-
-    CombatState first = result_of_strike(combat, 0);
-    CombatState second = result_of_strike(combat, 1);
-    for (i32 i = 0; i < MAX_PLAYERS; i++)
-        combat->fighters[i].state = merge_states(
-            &combat->fighters[i].state, &first.fighters[i].state, &second.fighters[i].state);
-    replay_events(combat, &first, &second);
-    replay_events(combat, &second, &first);
+    if (both_alive(combat))
+        resolve_strikes(combat);
     if (!combat->fighters[0].state.alive && !combat->fighters[1].state.alive)
         combat->kill_counts_for_progress = false;
 }

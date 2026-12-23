@@ -62,6 +62,34 @@ static int test_body_killed_in_the_air_falls_to_the_floor(void)
     return 0;
 }
 
+static int test_mutual_impalement_kills_both(void)
+{
+    prepare_duel(200, 240);
+    fighter(0)->sword_line = SWORD_LINE_HIGH;
+    fighter(1)->sword_line = SWORD_LINE_MID;
+    fighter(0)->vel.x = 100;
+    fighter(1)->vel.x = -100;
+    combat_resolve_attacks(&combat);
+    TEST_ASSERT_TRUE(!fighter(0)->alive);
+    TEST_ASSERT_TRUE(!fighter(1)->alive);
+    TEST_ASSERT_TRUE(!combat.kill_counts_for_progress);
+    return 0;
+}
+
+static int test_simultaneous_punches_stun_both(void)
+{
+    prepare_duel(200, 230);
+    for (i32 i = 0; i < MAX_PLAYERS; i++)
+    {
+        fighter(i)->has_sword = false;
+        fighter(i)->is_attacking = true;
+    }
+    combat_resolve_attacks(&combat);
+    TEST_ASSERT_TRUE(fighter(0)->is_stunned);
+    TEST_ASSERT_TRUE(fighter(1)->is_stunned);
+    return 0;
+}
+
 static int test_corpse_does_not_follow_the_runner_to_the_next_room(void)
 {
     static Game game;
@@ -84,6 +112,8 @@ int run_rules_tests(void)
          test_body_killed_in_the_air_falls_to_the_floor},
         {"corpse_does_not_follow_the_runner_to_the_next_room",
          test_corpse_does_not_follow_the_runner_to_the_next_room},
+        {"mutual_impalement_kills_both", test_mutual_impalement_kills_both},
+        {"simultaneous_punches_stun_both", test_simultaneous_punches_stun_both},
     };
     return run_test_cases("rules", cases, (int)(sizeof(cases) / sizeof(cases[0])));
 }
