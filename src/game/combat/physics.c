@@ -48,18 +48,16 @@ bool room_body_hits(const Room *room, f32 x, f32 y)
 void fighter_apply_gravity(Fighter *fighter, f32 dt)
 {
     FighterState *state = &fighter->state;
-    if (!state->alive || state->grounded)
+    if (state->grounded)
         return;
     state->vel.y = clampf(state->vel.y + fighter->stats.gravity * dt, -MAX_RISE_SPEED,
                           fighter->stats.max_fall_speed);
-    if (!state->is_attacking && !state->is_stunned && state->action_duration <= 0)
+    if (state->alive && !state->is_attacking && !state->is_stunned && state->action_duration <= 0)
         state->action = state->vel.y < 0 ? FIGHTER_ACTION_JUMP : FIGHTER_ACTION_FALL;
 }
 
 void fighter_integrate_velocity(Fighter *fighter, f32 dt)
 {
-    if (!fighter->state.alive)
-        return;
     fighter->state.pos.x += fighter->state.vel.x * dt;
     fighter->state.pos.y += fighter->state.vel.y * dt;
 }
@@ -136,16 +134,26 @@ static BodySweep begin_sweep(Fighter *fighter, const Room *room, f32 dt)
 
 static void apply_surface_contact(FighterState *state)
 {
+    if (!state->alive)
+        return;
     if (state->grounded)
         state->coyote_time = DEFAULT_COYOTE_TIME;
     else if (state->wall_direction && state->wall_jump_lock <= 0)
         state->vel.y = state->climbing ? WALL_CLIMB_SPEED : fminf(state->vel.y, WALL_SLIDE_SPEED);
 }
 
+static void stop_on_hazard(FighterState *state)
+{
+    state->alive = false;
+    state->action = FIGHTER_ACTION_DEAD;
+    state->vel = (Vec2){0, 0};
+    state->grounded = true;
+}
+
 void fighter_resolve_world_collision(Fighter *fighter, const Room *room, f32 dt)
 {
     FighterState *state = &fighter->state;
-    if (!state->alive || dt <= 0)
+    if (dt <= 0)
         return;
     BodySweep sweep = begin_sweep(fighter, room, dt);
     state->wall_direction = 0;
@@ -160,8 +168,5 @@ void fighter_resolve_world_collision(Fighter *fighter, const Room *room, f32 dt)
     apply_surface_contact(state);
 
     if (body_overlaps_tile(room, sweep.pos.x, sweep.pos.y, PLAYER_HEIGHT, TILE_HAZARD))
-    {
-        state->alive = false;
-        state->action = FIGHTER_ACTION_DEAD;
-    }
+        stop_on_hazard(state);
 }

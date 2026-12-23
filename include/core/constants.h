@@ -5,7 +5,8 @@
 #define WINDOW_HEIGHT 720
 #define WINDOW_TITLE "Blade Rush"
 
-#define FIXED_DT (1.0f / 60.0f)
+#define TARGET_TPS 60
+#define FIXED_DT (1.0f / TARGET_TPS)
 
 #define MAX_PLAYERS 2
 #define ROOM_COUNT 5
