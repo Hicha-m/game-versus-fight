@@ -15,7 +15,6 @@ typedef struct
 
 typedef struct
 {
-
     f32 master_volume;
     f32 music_volume;
     f32 sfx_volume;
@@ -27,7 +26,6 @@ typedef struct
 } GameConfig;
 
 void config_set_defaults(GameConfig *config);
-void config_reset(GameConfig *config);
 bool config_validate(const GameConfig *config);
 
 bool config_load(GameConfig *config);

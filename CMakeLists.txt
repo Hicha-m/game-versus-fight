@@ -32,10 +32,15 @@ add_library(game_core STATIC
     src/game/combat/thrown_swords.c
     src/game/combat/traversal.c
     src/game/ai/ai.c
+    src/game/config.c
+    src/game/config_parser.c
     src/game/game.c
     src/game/game_arena.c
-    src/game/config.c
+    src/game/game_commands.c
+    src/game/game_match.c
+    src/game/game_rooms.c
     src/game/menu.c
+    src/game/menu_screens.c
 
     src/render/render.c
     src/render/render_menu.c

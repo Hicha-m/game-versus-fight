@@ -23,12 +23,6 @@ typedef struct Vec2
     f32 y;
 } Vec2;
 
-typedef struct IVec2
-{
-    i32 x;
-    i32 y;
-} IVec2;
-
 typedef struct RectF
 {
     f32 x;
@@ -48,13 +42,10 @@ typedef enum GameError
 
 typedef enum GamePhase
 {
-    GAME_PHASE_BOOT = 0,
-    GAME_PHASE_MENU,
+    GAME_PHASE_MENU = 0,
     GAME_PHASE_MATCH,
-    GAME_PHASE_ROUND_END,
     GAME_PHASE_PAUSED,
-    GAME_PHASE_VICTORY,
-    GAME_PHASE_GAME_OVER
+    GAME_PHASE_VICTORY
 } GamePhase;
 
 #endif
