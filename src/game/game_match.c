@@ -34,7 +34,7 @@ static void count_event(Game *game, const CombatEvent *event)
     if (event->type == COMBAT_EVENT_ATTACK || event->type == COMBAT_EVENT_DISARM)
         game->audio_events |= AUDIO_EVENT_CLASH;
     if (event->type == COMBAT_EVENT_DISARM)
-        stats->disarms[event->target]++;
+        stats->disarms[event->actor]++;
     if (event->type != COMBAT_EVENT_DEATH)
         return;
     game->audio_events |= AUDIO_EVENT_DEATH;

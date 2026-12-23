@@ -128,6 +128,25 @@ static int test_parried_attacker_recovers_guard(void)
     return 0;
 }
 
+static int test_disarm_is_credited_to_its_author(void)
+{
+    static Game game;
+    FrameInput input = {0};
+    TEST_ASSERT_TRUE(game_init(&game));
+    game_start_match(&game);
+    game.combat.fighters[1].controller.type = CONTROLLER_HUMAN;
+    for (i32 i = 0; i < MAX_PLAYERS; i++)
+        game.combat.fighters[i].state.pos = (Vec2){200.0f + i * 40, FLOOR_Y};
+    game.combat.fighters[0].state.sword_line = SWORD_LINE_HIGH;
+    input.players[0].actions[ACTION_DOWN].pressed = true;
+    game_update(&game, &input, FIXED_DT);
+    game_shutdown(&game);
+    TEST_ASSERT_TRUE(!game.combat.fighters[1].state.has_sword);
+    TEST_ASSERT_EQ_INT(1, game.match_stats.disarms[0]);
+    TEST_ASSERT_EQ_INT(0, game.match_stats.disarms[1]);
+    return 0;
+}
+
 static int test_corpse_does_not_follow_the_runner_to_the_next_room(void)
 {
     static Game game;
@@ -155,6 +174,7 @@ int run_rules_tests(void)
         {"parry_pushes_attacker_back", test_parry_pushes_attacker_back},
         {"parry_opens_attacker_to_a_riposte", test_parry_opens_attacker_to_a_riposte},
         {"parried_attacker_recovers_guard", test_parried_attacker_recovers_guard},
+        {"disarm_is_credited_to_its_author", test_disarm_is_credited_to_its_author},
     };
     return run_test_cases("rules", cases, (int)(sizeof(cases) / sizeof(cases[0])));
 }
