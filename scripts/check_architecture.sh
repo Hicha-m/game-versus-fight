@@ -139,7 +139,6 @@ GAME_PATHS=(src/game include/game)
 ARENA_PATHS=(src/game/arena include/game/arena)
 COMBAT_PATHS=(src/game/combat include/game/combat)
 AI_PATHS=(src/game/ai include/game/ai)
-INPUT_PATHS=(src/input include/input)
 RENDER_PATHS=(src/render include/render)
 UTILS_PATHS=(src/utils include/utils)
 CORE_PATHS=(include/core)
@@ -149,7 +148,6 @@ NON_SDL_PATHS=(
     "${ARENA_PATHS[@]}"
     "${COMBAT_PATHS[@]}"
     "${AI_PATHS[@]}"
-    "${INPUT_PATHS[@]}"
     "${UTILS_PATHS[@]}"
     "${CORE_PATHS[@]}"
 )
@@ -161,7 +159,6 @@ PRIVATE_HEADER_RE='#include[[:space:]]*"[^"]*_internal\.h"'
 ENGINE_PUBLIC_RE='#include[[:space:]]*"engine/engine\.h"'
 RENDER_PUBLIC_RE='#include[[:space:]]*"render/render\.h"'
 GAME_PUBLIC_RE='#include[[:space:]]*"game/game\.h"'
-INPUT_PUBLIC_RE='#include[[:space:]]*"input/input\.h"'
 
 ARENA_PUBLIC_RE='#include[[:space:]]*"game/arena/arena\.h"|#include[[:space:]]*"arena/arena\.h"'
 COMBAT_PUBLIC_RE='#include[[:space:]]*"game/combat/combat\.h"|#include[[:space:]]*"combat/combat\.h"'
@@ -217,11 +214,6 @@ report_matches \
     "ai must not include engine/render or use SDL" \
     "$ENGINE_PUBLIC_RE|$RENDER_PUBLIC_RE|$SDL_INCLUDE_RE|$SDL_SYMBOL_RE" \
     "${AI_PATHS[@]}"
-
-report_matches \
-    "input must not include engine/render or use SDL" \
-    "$ENGINE_PUBLIC_RE|$RENDER_PUBLIC_RE|$SDL_INCLUDE_RE|$SDL_SYMBOL_RE" \
-    "${INPUT_PATHS[@]}"
 
 report_matches \
     "engine public headers must not include SDL or private headers" \

@@ -293,13 +293,10 @@ static void render_audio(void)
     game.phase = GAME_PHASE_MENU;
     menu_set_state(&game.menu, MENU_STATE_OPTIONS_KEYBINDS);
     render_frame(&render, engine, &game);
-    u16 keys[2][7];
-    for (i32 p = 0; p < 2; p++)
-        for (i32 a = 0; a < 7; a++)
-            keys[p][a] = game.menu.config.keybinds[p].keys[a];
-    keys[0][0] = 9;
-    engine_set_keys(engine, (const u16(*)[7])keys);
-    assert(engine->keybinds[0].right == 9);
+    u16 *keys = game.menu.config.keybinds[0].keys;
+    keys[ACTION_RIGHT] = 9;
+    engine_set_keys(engine, 0, keys);
+    assert(engine->keybinds[0][ACTION_RIGHT] == 9);
     game_shutdown(&game);
     render_shutdown(&render);
     engine_destroy(engine);
