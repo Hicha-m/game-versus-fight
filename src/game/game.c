@@ -18,11 +18,8 @@ bool game_init(Game *game)
         !combat_init(&game->combat))
         return false;
     for (i32 i = 0; i < MAX_PLAYERS; i++)
-    {
         if (!ai_init(&game->ai_controllers[i]))
             return false;
-        ai_set_algorithm(&game->ai_controllers[i], AI_ALGO_SCRIPTED);
-    }
     ai_set_difficulty(&game->ai_controllers[0], AI_DIFFICULTY_EASY);
     ai_set_difficulty(&game->ai_controllers[1], AI_DIFFICULTY_EXPERT);
     game->combat.fighters[0].controller.type = CONTROLLER_HUMAN;

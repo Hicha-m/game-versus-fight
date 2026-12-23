@@ -94,9 +94,12 @@ les tests dummy restent utilisables mais pas une fenêtre desktop.
 
 Les salles procédurales sont traversées par simulation dans les deux sens avant
 la partie. Celles qui échouent reçoivent un remplacement déterministe vérifié.
-L'IA réactive est le mode par défaut ; les variantes minimax et alpha-beta disponibles
-par API simulent le combat réel sur un horizon borné, avec budget de calcul et délai
-de décision. Elles ne prédisent pas une partie entière.
+L'IA perçoit l'adversaire avec un temps de réaction, choisit un plan de duel (garde,
+frappe, parade, désarmement, lancer, plongeon, saut par-dessus) et cherche son chemin
+dans les tuiles. Les quatre niveaux se distinguent par la réaction, le taux d'erreur et
+le répertoire, réunis dans `src/game/ai/ai_profile.c`, sans avantage physique.
+`ai_match_tests` fait jouer des matchs complets entre niveaux ; un second argument
+agrandit l'échantillon (`ai_match_tests ranking 10`).
 
 Les animations utilisent les sprites du dépôt. Ce projet reprend des mécaniques de
 Nidhogg ; ses timings, règles d'arbitrage et présentation restent ceux de Blade Rush.

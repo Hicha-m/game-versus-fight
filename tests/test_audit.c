@@ -145,37 +145,22 @@ static void roll_ignores_new_commands(void)
     remove(CONFIG_FILENAME);
 }
 
-static void ai_algorithms(void)
+static void ai_levels_give_repeatable_commands(void)
 {
     Game g = {0};
     assert(game_init(&g));
     game_start_match(&g);
-    for (i32 algorithm = AI_ALGO_SCRIPTED; algorithm <= AI_ALGO_MINIMAX_ALPHA_BETA; algorithm++)
+    for (i32 level = AI_DIFFICULTY_EASY; level <= AI_DIFFICULTY_EXPERT; level++)
     {
-        AIController ai;
-        ai_init(&ai);
-        ai.search_depth = 2;
-        ai_set_algorithm(&ai, (AIAlgorithm)algorithm);
-        PlayerCommand command =
-            ai_think(&ai, &g.arena, &g.combat, 1, FIXED_DT, g.match_stats.kills);
-        assert(!(command.left_pressed && command.right_pressed));
-        assert(ai.metrics.nodes_expanded > 0 && ai.metrics.nodes_expanded <= 1032);
-        if (algorithm == AI_ALGO_MINIMAX)
-            assert(ai.metrics.cutoffs == 0);
-        if (algorithm != AI_ALGO_SCRIPTED)
-            assert(ai.metrics.estimated_memory_bytes > 0);
+        AIController first, second;
+        ai_init(&first);
+        ai_set_difficulty(&first, (AIDifficulty)level);
+        second = first;
+        PlayerCommand a = ai_think(&first, &g.arena, &g.combat, 1, FIXED_DT);
+        PlayerCommand b = ai_think(&second, &g.arena, &g.combat, 1, FIXED_DT);
+        assert(!(a.left_pressed && a.right_pressed));
+        assert(memcmp(&a, &b, sizeof(a)) == 0);
     }
-    AIController minimax, alpha;
-    ai_init(&minimax);
-    ai_init(&alpha);
-    minimax.search_depth = alpha.search_depth = 2;
-    ai_set_algorithm(&minimax, AI_ALGO_MINIMAX);
-    ai_set_algorithm(&alpha, AI_ALGO_MINIMAX_ALPHA_BETA);
-    PlayerCommand m = ai_think(&minimax, &g.arena, &g.combat, 1, FIXED_DT, NULL);
-    PlayerCommand b = ai_think(&alpha, &g.arena, &g.combat, 1, FIXED_DT, NULL);
-    assert(m.right_pressed == b.right_pressed && m.left_pressed == b.left_pressed &&
-           m.target_sword_line == b.target_sword_line && m.thrust_pressed == b.thrust_pressed);
-    assert(alpha.metrics.nodes_expanded <= minimax.metrics.nodes_expanded);
     game_shutdown(&g);
     remove(CONFIG_FILENAME);
 }
@@ -381,7 +366,7 @@ int main(void)
     config_files();
     crossed_thrusts_give_no_advantage();
     roll_ignores_new_commands();
-    ai_algorithms();
+    ai_levels_give_repeatable_commands();
     last_exit_gives_victory();
     terrain();
     audio_volume();

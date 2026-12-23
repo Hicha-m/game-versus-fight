@@ -4,7 +4,6 @@
 #include "game/game.h"
 #include "game/game_internal.h"
 #include "game/combat/combat_internal.h"
-#include "game/ai/ai_internal.h"
 static Arena a;
 static CombatState c;
 
@@ -21,10 +20,10 @@ static void setup(void)
     }
 }
 
-static void ai_can_raise_guard(void)
+static void command_can_raise_guard(void)
 {
     setup();
-    PlayerCommand cmd = ai_action_to_command(AI_ACTION_LINE_HIGH);
+    PlayerCommand cmd = {.set_sword_line = true, .target_sword_line = SWORD_LINE_HIGH};
     fighter_apply_command(&c.fighters[0], &cmd, FIXED_DT);
     assert(c.fighters[0].state.sword_line == SWORD_LINE_HIGH);
 }
@@ -151,7 +150,7 @@ static void config_round_trips_and_rejects_garbage(void)
 
 int main(void)
 {
-    ai_can_raise_guard();
+    command_can_raise_guard();
     thrust_in_the_back_kills();
     crossed_thrusts_kill_both();
     stun_keeps_momentum();
