@@ -1,238 +1,64 @@
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include <math.h>
-#include <stdlib.h>
-#include <ctype.h>
-#include <errno.h>
 
-#include "game/config.h"
+#include "config_internal.h"
 #include "utils/log.h"
 
-static void keybind_set_defaults_p1(PlayerKeybindConfig *kb)
-{
-    if (!kb)
-        return;
-    kb->keys[ACTION_RIGHT] = 7;
-    kb->keys[ACTION_LEFT] = 4;
-    kb->keys[ACTION_UP] = 26;
-    kb->keys[ACTION_DOWN] = 22;
-    kb->keys[ACTION_JUMP] = 44;
-    kb->keys[ACTION_THRUST] = 13;
-    kb->keys[ACTION_THROW] = 14;
-}
+#define CONFIG_TEMPORARY_FILENAME CONFIG_FILENAME ".tmp"
+#define MAX_CONFIG_SIZE 8192
 
-static void keybind_set_defaults_p2(PlayerKeybindConfig *kb)
-{
-    if (!kb)
-        return;
-    kb->keys[ACTION_RIGHT] = 79;
-    kb->keys[ACTION_LEFT] = 80;
-    kb->keys[ACTION_UP] = 82;
-    kb->keys[ACTION_DOWN] = 81;
-    kb->keys[ACTION_JUMP] = 40;
-    kb->keys[ACTION_THRUST] = 228;
-    kb->keys[ACTION_THROW] = 229;
-}
+static const GameConfig default_config = {
+    .master_volume = 0.8f,
+    .music_volume = 0.7f,
+    .sfx_volume = 0.9f,
+    .keybinds = {{.keys = {[ACTION_RIGHT] = KEY_CODE_D,
+                           [ACTION_LEFT] = KEY_CODE_A,
+                           [ACTION_UP] = KEY_CODE_W,
+                           [ACTION_DOWN] = KEY_CODE_S,
+                           [ACTION_JUMP] = KEY_CODE_SPACE,
+                           [ACTION_THRUST] = KEY_CODE_J,
+                           [ACTION_THROW] = KEY_CODE_K}},
+                 {.keys = {[ACTION_RIGHT] = KEY_CODE_ARROW_RIGHT,
+                           [ACTION_LEFT] = KEY_CODE_ARROW_LEFT,
+                           [ACTION_UP] = KEY_CODE_ARROW_UP,
+                           [ACTION_DOWN] = KEY_CODE_ARROW_DOWN,
+                           [ACTION_JUMP] = KEY_CODE_RETURN,
+                           [ACTION_THRUST] = KEY_CODE_RIGHT_CTRL,
+                           [ACTION_THROW] = KEY_CODE_RIGHT_SHIFT}}},
+    .ai_difficulty = AI_DIFFICULTY_MEDIUM,
+    .fullscreen = false,
+};
 
 void config_set_defaults(GameConfig *config)
 {
-    if (!config)
-    {
-        return;
-    }
-
-    config->master_volume = 0.8f;
-    config->music_volume = 0.7f;
-    config->sfx_volume = 0.9f;
-
-    keybind_set_defaults_p1(&config->keybinds[0]);
-    keybind_set_defaults_p2(&config->keybinds[1]);
-
-    config->ai_difficulty = AI_DIFFICULTY_MEDIUM;
-    config->fullscreen = false;
+    if (config)
+        *config = default_config;
 }
 
-void config_reset(GameConfig *config)
+static bool is_valid_volume(f32 volume)
 {
-    config_set_defaults(config);
+    return isfinite(volume) && volume >= 0 && volume <= 1;
 }
 
 bool config_validate(const GameConfig *config)
 {
-    if (!config)
-    {
+    if (!config || !is_valid_volume(config->master_volume) ||
+        !is_valid_volume(config->music_volume) || !is_valid_volume(config->sfx_volume) ||
+        config->ai_difficulty < AI_DIFFICULTY_EASY || config->ai_difficulty > AI_DIFFICULTY_EXPERT)
         return false;
-    }
-
-    if (!isfinite(config->master_volume) || !isfinite(config->music_volume) ||
-        !isfinite(config->sfx_volume))
-        return false;
-    for (i32 p = 0; p < MAX_PLAYERS; p++)
-        for (i32 a = 0; a < ACTION_COUNT; a++)
-            if (config->keybinds[p].keys[a] >= 512)
+    for (i32 player = 0; player < MAX_PLAYERS; player++)
+        for (i32 action = 0; action < ACTION_COUNT; action++)
+            if (config->keybinds[player].keys[action] >= KEY_CODE_LIMIT)
                 return false;
-    if (config->master_volume < 0.0f || config->master_volume > 1.0f)
-    {
-        return false;
-    }
-    if (config->music_volume < 0.0f || config->music_volume > 1.0f)
-    {
-        return false;
-    }
-    if (config->sfx_volume < 0.0f || config->sfx_volume > 1.0f)
-    {
-        return false;
-    }
-
-    if (config->ai_difficulty < AI_DIFFICULTY_EASY || config->ai_difficulty > AI_DIFFICULTY_EXPERT)
-    {
-        return false;
-    }
-
     return true;
 }
 
-static void skip_space(const char **text)
+static bool read_text(FILE *file, char *buffer, size_t capacity)
 {
-    while (isspace((unsigned char)**text))
-        ++*text;
-}
-
-static bool read_string(const char **text, char *out, size_t capacity)
-{
-    skip_space(text);
-    if (*(*text)++ != '\"')
-        return false;
-    size_t length = 0;
-    while (**text && **text != '\"')
-    {
-        char value = *(*text)++;
-        if ((unsigned char)value < 32 || value == '\\' || length + 1 >= capacity)
-            return false;
-        out[length++] = value;
-    }
-    if (**text != '\"')
-        return false;
-    ++*text;
-    out[length] = 0;
-    return true;
-}
-
-static bool read_object(const char **text, GameConfig *config, const char *section, i32 player,
-                        i32 depth)
-{
-    if (depth > 8)
-        return false;
-    skip_space(text);
-    if (**text != '{')
-        return false;
-    ++*text;
-    skip_space(text);
-    if (**text == '}')
-    {
-        ++*text;
-        return true;
-    }
-    do
-    {
-        char key[64];
-        if (!read_string(text, key, sizeof(key)))
-            return false;
-        skip_space(text);
-        if (**text != ':')
-            return false;
-        ++*text;
-        skip_space(text);
-        if (**text == '{')
-        {
-            i32 child_player = strcmp(key, "player1") == 0   ? 0
-                               : strcmp(key, "player2") == 0 ? 1
-                                                             : -1;
-            if (!read_object(text, config, key, child_player, depth + 1))
-                return false;
-        }
-        else if (**text == '\"')
-        {
-            char value[128];
-            if (!read_string(text, value, sizeof(value)))
-                return false;
-            if (strcmp(key, "version") != 0)
-                return false;
-        }
-        else
-        {
-            const char *begin = *text;
-            while (**text && **text != ',' && **text != '}' && !isspace((unsigned char)**text))
-                ++*text;
-            size_t length = (size_t)(*text - begin);
-            char value[64];
-            if (length == 0 || length >= sizeof(value))
-                return false;
-            memcpy(value, begin, length);
-            value[length] = 0;
-            bool boolean = strcmp(value, "true") == 0 || strcmp(value, "false") == 0;
-            char *end = NULL;
-            errno = 0;
-            double number = boolean ? (strcmp(value, "true") == 0) : strtod(value, &end);
-            if (!boolean && (errno || !end || *end || !isfinite(number)))
-                return false;
-            if (strcmp(section, "audio") == 0)
-            {
-                if (boolean || number < 0 || number > 1)
-                    return false;
-                if (strcmp(key, "master_volume") == 0)
-                    config->master_volume = (f32)number;
-                else if (strcmp(key, "music_volume") == 0)
-                    config->music_volume = (f32)number;
-                else if (strcmp(key, "sfx_volume") == 0)
-                    config->sfx_volume = (f32)number;
-                else
-                    return false;
-            }
-            else if (strcmp(section, "gameplay") == 0)
-            {
-                if (strcmp(key, "fullscreen") == 0)
-                {
-                    if (number != 0 && number != 1)
-                        return false;
-                    config->fullscreen = number != 0;
-                }
-                else if (strcmp(key, "ai_difficulty") == 0)
-                {
-                    if (boolean || number < 0 || number > 3 || floor(number) != number)
-                        return false;
-                    config->ai_difficulty = (AIDifficulty)number;
-                }
-                else
-                    return false;
-            }
-            else if (player >= 0)
-            {
-                if (strncmp(key, "key_", 4) != 0)
-                    return false;
-                errno = 0;
-                char *index_end;
-                long action = strtol(key + 4, &index_end, 10);
-                if (errno || index_end == key + 4 || *index_end || action < 0 ||
-                    action >= ACTION_COUNT || boolean || number <= 0 || number >= 512 ||
-                    floor(number) != number)
-                    return false;
-                config->keybinds[player].keys[action] = (u16)number;
-            }
-            else
-                return false;
-        }
-        skip_space(text);
-        if (**text == '}')
-        {
-            ++*text;
-            return true;
-        }
-        if (**text != ',')
-            return false;
-        ++*text;
-    } while (**text);
-    return false;
+    size_t size = fread(buffer, 1, capacity - 1, file);
+    buffer[size] = 0;
+    return !ferror(file) && feof(file) && !memchr(buffer, 0, size);
 }
 
 bool config_load(GameConfig *config)
@@ -243,86 +69,64 @@ bool config_load(GameConfig *config)
     FILE *file = fopen(CONFIG_FILENAME, "rb");
     if (!file)
         return true;
-    char buffer[8193];
-    size_t size = fread(buffer, 1, sizeof(buffer) - 1, file);
-    bool failed = ferror(file) || !feof(file);
+    char text[MAX_CONFIG_SIZE + 1];
+    bool readable = read_text(file, text, sizeof(text));
     fclose(file);
-    buffer[size] = 0;
-    if (failed || memchr(buffer, 0, size))
-        return false;
-    GameConfig candidate;
-    config_set_defaults(&candidate);
-    const char *cursor = buffer;
-    if (!read_object(&cursor, &candidate, "", -1, 0))
-        return false;
-    skip_space(&cursor);
-    if (*cursor || !config_validate(&candidate))
+
+    GameConfig candidate = default_config;
+    if (!readable || !config_parse(text, &candidate) || !config_validate(&candidate))
         return false;
     *config = candidate;
     return true;
 }
 
+static void write_keybinds(FILE *file, const char *name, const PlayerKeybindConfig *keybinds)
+{
+    fprintf(file, "    \"%s\": {\n", name);
+    for (i32 i = 0; i < ACTION_COUNT; i++)
+        fprintf(file, "      \"key_%d\": %d%s\n", i, keybinds->keys[i],
+                i < ACTION_COUNT - 1 ? "," : "");
+    fprintf(file, "    }");
+}
+
+static void write_config(FILE *file, const GameConfig *config)
+{
+    fprintf(file, "{\n  \"version\": \"1.0\",\n");
+    fprintf(file, "  \"audio\": {\n");
+    fprintf(file, "    \"master_volume\": %.2f,\n", config->master_volume);
+    fprintf(file, "    \"music_volume\": %.2f,\n", config->music_volume);
+    fprintf(file, "    \"sfx_volume\": %.2f\n  },\n", config->sfx_volume);
+    fprintf(file, "  \"gameplay\": {\n");
+    fprintf(file, "    \"ai_difficulty\": %d,\n", (i32)config->ai_difficulty);
+    fprintf(file, "    \"fullscreen\": %s\n  },\n", config->fullscreen ? "true" : "false");
+    fprintf(file, "  \"keybinds\": {\n");
+    write_keybinds(file, "player1", &config->keybinds[0]);
+    fprintf(file, ",\n");
+    write_keybinds(file, "player2", &config->keybinds[1]);
+    fprintf(file, "\n  }\n}\n");
+}
+
 bool config_save(const GameConfig *config)
 {
-    FILE *f;
-
-    if (!config)
-    {
-        return false;
-    }
-
     if (!config_validate(config))
     {
         log_warn("Config validation failed, not saving");
         return false;
     }
-
-    f = fopen(CONFIG_FILENAME ".tmp", "w");
-    if (!f)
+    FILE *file = fopen(CONFIG_TEMPORARY_FILENAME, "w");
+    if (!file)
     {
-        log_error("Could not open %s for writing", CONFIG_FILENAME);
+        log_error("Could not open %s for writing", CONFIG_TEMPORARY_FILENAME);
         return false;
     }
-
-    fprintf(f, "{\n");
-    fprintf(f, "  \"version\": \"1.0\",\n");
-    fprintf(f, "  \"audio\": {\n");
-    fprintf(f, "    \"master_volume\": %.2f,\n", config->master_volume);
-    fprintf(f, "    \"music_volume\": %.2f,\n", config->music_volume);
-    fprintf(f, "    \"sfx_volume\": %.2f\n", config->sfx_volume);
-    fprintf(f, "  },\n");
-    fprintf(f, "  \"gameplay\": {\n");
-    fprintf(f, "    \"ai_difficulty\": %d,\n", (i32)config->ai_difficulty);
-    fprintf(f, "    \"fullscreen\": %s\n", config->fullscreen ? "true" : "false");
-    fprintf(f, "  },\n");
-    fprintf(f, "  \"keybinds\": {\n");
-    fprintf(f, "    \"player1\": {\n");
-    for (i32 i = 0; i < ACTION_COUNT; i++)
+    write_config(file, config);
+    bool written = !ferror(file);
+    written = fclose(file) == 0 && written;
+    if (!written || rename(CONFIG_TEMPORARY_FILENAME, CONFIG_FILENAME) != 0)
     {
-        fprintf(f, "      \"key_%d\": %d%s\n", i, config->keybinds[0].keys[i],
-                (i < ACTION_COUNT - 1) ? "," : "");
-    }
-    fprintf(f, "    },\n");
-    fprintf(f, "    \"player2\": {\n");
-    for (i32 i = 0; i < ACTION_COUNT; i++)
-    {
-        fprintf(f, "      \"key_%d\": %d%s\n", i, config->keybinds[1].keys[i],
-                (i < ACTION_COUNT - 1) ? "," : "");
-    }
-    fprintf(f, "    }\n");
-    fprintf(f, "  }\n");
-    fprintf(f, "}\n");
-
-    bool failed = ferror(f) != 0;
-    if (fclose(f) != 0)
-        failed = true;
-    if (failed)
-    {
-        remove(CONFIG_FILENAME ".tmp");
+        remove(CONFIG_TEMPORARY_FILENAME);
         return false;
     }
-    if (rename(CONFIG_FILENAME ".tmp", CONFIG_FILENAME) != 0)
-        return false;
     log_info("Config saved to %s", CONFIG_FILENAME);
     return true;
 }
