@@ -2,7 +2,6 @@
 
 #include "game_internal.h"
 
-#define CLOUD_SUPPORT_DURATION 0.45f
 #define AI_ARENA_SEED_FACTOR 7919u
 
 static void seed_ai_controllers(Game *game)
@@ -31,11 +30,7 @@ static void wear_cloud_under(Room *room, const FighterState *state, f32 dt)
         return;
     i32 column = (i32)((state->pos.x + PLAYER_WIDTH / 2) / TILE_SIZE);
     i32 row = (i32)((state->pos.y + PLAYER_HEIGHT + 1) / TILE_SIZE);
-    if (room_get_tile(room, column, row) != TILE_CLOUD)
-        return;
-    room->cloud_timers[column] += dt;
-    if (room->cloud_timers[column] > CLOUD_SUPPORT_DURATION)
-        room->tiles[row][column] = TILE_EMPTY;
+    room_wear_cloud(room, column, row, dt);
 }
 
 static void count_event(Game *game, const CombatEvent *event)
@@ -94,6 +89,7 @@ void game_update_match(Game *game, const FrameInput *input, f32 dt)
     Room *room = arena_get_current_room(&game->arena);
     for (i32 i = 0; i < MAX_PLAYERS; i++)
         wear_cloud_under(room, &game->combat.fighters[i].state, dt);
+    room_recover_clouds(room, dt);
 
     combat_step(&game->combat, &game->arena, &commands[0], &commands[1], dt);
     apply_combat_events(game);

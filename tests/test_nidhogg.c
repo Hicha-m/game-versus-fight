@@ -217,6 +217,25 @@ static void clouds_give_way_under_a_standing_fighter(Game *game)
     assert(game->arena.rooms[2].tiles[20][4] == TILE_EMPTY);
 }
 
+static void collapsed_clouds_grow_back(void)
+{
+    static Room room;
+    room.width_tiles = ROOM_MAX_WIDTH_TILES;
+    room.height_tiles = ROOM_HEIGHT_TILES;
+    room.tiles[8][4] = room.tiles[12][4] = TILE_CLOUD;
+    for (f32 time = 0; time < 1.0f; time += FIXED_DT)
+    {
+        room_wear_cloud(&room, 4, 8, FIXED_DT);
+        room_recover_clouds(&room, FIXED_DT);
+    }
+    assert(room.tiles[8][4] == TILE_EMPTY);
+    room_wear_cloud(&room, 4, 12, FIXED_DT);
+    assert(room.tiles[12][4] == TILE_CLOUD);
+    for (f32 time = 0; time < CLOUD_REGROWTH_DURATION; time += FIXED_DT)
+        room_recover_clouds(&room, FIXED_DT);
+    assert(room.tiles[8][4] == TILE_CLOUD && room.cloud_wear[12][4] == 0);
+}
+
 static void themes(void)
 {
     EngineConfig opts = {.title = "Nidhogg comparison", .window_width = 1280, .window_height = 720};
@@ -228,6 +247,7 @@ static void themes(void)
     assert(game_init(&game));
     each_theme_is_playable_and_drawn(engine, &render, &game);
     clouds_give_way_under_a_standing_fighter(&game);
+    collapsed_clouds_grow_back();
     game.phase = GAME_PHASE_VICTORY;
     game.victory_winner_index = 0;
     game.victory_time = 1.4f;

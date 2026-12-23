@@ -74,6 +74,7 @@ bool ai_has_jump_room(const Room *room, const FighterState *state, i32 direction
 bool ai_footing_is_failing(const Room *room, const FighterState *state)
 {
     i32 column = column_at(room, state->pos.x);
-    return state->grounded && room_get_tile(room, column, ai_feet_row(state)) == TILE_CLOUD &&
-           room->cloud_timers[column] > CLOUD_ALERT_TIME;
+    i32 row = ai_feet_row(state);
+    return state->grounded && room_get_tile(room, column, row) == TILE_CLOUD &&
+           room->cloud_wear[row][column] > CLOUD_ALERT_TIME;
 }

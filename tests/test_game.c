@@ -97,12 +97,42 @@ static int test_menu_back_returns_to_previous_screen(void)
     return 0;
 }
 
+static int test_seed_chooses_the_generated_theme(void)
+{
+    FrameInput input = {0};
+    input.players[0].actions[ACTION_THRUST].pressed = true;
+    for (u32 theme = ARENA_THEME_CASTLE; theme <= ARENA_THEME_CLOUDS; theme++)
+    {
+        MenuContext menu = {0};
+        menu_init(&menu);
+        menu.arena_options.mode = ARENA_MODE_PROCEDURAL;
+        menu_set_state(&menu, MENU_STATE_ARENA_SEED);
+        menu.arena_options.seed = 400 + theme;
+        menu_update(&menu, &input, FIXED_DT);
+        TEST_ASSERT_EQ_INT(MENU_ACTION_START_MATCH, menu_get_action(&menu));
+        TEST_ASSERT_EQ_INT(theme, menu.arena_options.theme);
+    }
+    return 0;
+}
+
+static int test_saved_difficulty_is_preselected(void)
+{
+    MenuContext menu = {0};
+    menu_init(&menu);
+    menu.config.ai_difficulty = AI_DIFFICULTY_HARD;
+    menu_set_state(&menu, MENU_STATE_DIFFICULTY);
+    TEST_ASSERT_EQ_INT(AI_DIFFICULTY_HARD, menu_get_selected_option(&menu));
+    return 0;
+}
+
 int run_game_tests(void)
 {
     TestCase cases[] = {
         {"init_initializes_match_state", test_game_init_initializes_match_state},
         {"update_pause_toggles_phase", test_game_update_pause_toggles_phase},
         {"update_ignores_null_input", test_game_update_ignores_null_input},
+        {"seed_chooses_the_generated_theme", test_seed_chooses_the_generated_theme},
+        {"saved_difficulty_is_preselected", test_saved_difficulty_is_preselected},
         {"menu_back_returns_to_previous_screen", test_menu_back_returns_to_previous_screen},
     };
 

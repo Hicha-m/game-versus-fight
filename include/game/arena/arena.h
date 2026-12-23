@@ -4,6 +4,10 @@
 #include "core/types.h"
 #include "core/constants.h"
 
+#define CLOUD_SUPPORT_DURATION 0.45f
+#define CLOUD_RECOVERY_SPEED 0.5f
+#define CLOUD_REGROWTH_DURATION 6.0f
+
 typedef enum TileType
 {
     TILE_EMPTY = 0,
@@ -66,7 +70,6 @@ typedef struct RoomTransition
 typedef struct Room
 {
     ArenaTheme theme;
-    f32 cloud_timers[ROOM_MAX_WIDTH_TILES];
     RoomType type;
     RoomDirection direction;
 
@@ -74,6 +77,7 @@ typedef struct Room
     i32 height_tiles;
 
     TileType tiles[ROOM_HEIGHT_TILES][ROOM_MAX_WIDTH_TILES];
+    f32 cloud_wear[ROOM_HEIGHT_TILES][ROOM_MAX_WIDTH_TILES];
 
     RoomSpawn spawns;
     RoomTransition transition;
@@ -106,6 +110,8 @@ i32 arena_middle_room_index(const Arena *arena);
 bool arena_set_middle_room(Arena *arena);
 
 TileType room_get_tile(const Room *room, i32 tx, i32 ty);
+void room_wear_cloud(Room *room, i32 column, i32 row, f32 dt);
+void room_recover_clouds(Room *room, f32 dt);
 
 bool arena_can_transition_left(const Arena *arena, const Vec2 *player_pos);
 bool arena_can_transition_right(const Arena *arena, const Vec2 *player_pos);

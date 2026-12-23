@@ -64,17 +64,22 @@ static void respawn_fighter(CombatState *combat, const Room *room, i32 fighter_i
     state->facing_right = state->pos.x < opponent->pos.x;
 }
 
+static bool duel_is_over_for_both(const CombatState *combat)
+{
+    f32 shortest_wait = fminf(combat->respawn_timers[0], combat->respawn_timers[1]);
+    return !combat->fighters[0].state.alive && !combat->fighters[1].state.alive &&
+           shortest_wait >= DOUBLE_DEATH_RESPAWN_DELAY;
+}
+
 void combat_update_respawns(CombatState *combat, const Room *room, f32 dt)
 {
     for (i32 i = 0; i < MAX_PLAYERS; i++)
+        combat->respawn_timers[i] =
+            combat->fighters[i].state.alive ? 0 : combat->respawn_timers[i] + dt;
+    bool both_return = duel_is_over_for_both(combat);
+    for (i32 i = 0; i < MAX_PLAYERS; i++)
     {
-        if (combat->fighters[i].state.alive)
-        {
-            combat->respawn_timers[i] = 0;
-            continue;
-        }
-        combat->respawn_timers[i] += dt;
-        if (combat->respawn_timers[i] < DEFAULT_RESPAWN_DELAY)
+        if (!both_return && combat->respawn_timers[i] < DEFAULT_RESPAWN_DELAY)
             continue;
         respawn_fighter(combat, room, i);
         combat->respawn_timers[i] = 0;

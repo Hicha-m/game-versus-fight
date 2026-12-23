@@ -45,7 +45,7 @@ aussi de basculer le plein écran ; F11 reste disponible. F3 affiche les corps d
 Musique et effets sont synthétisés localement. Les trois réglages de volume sont
 appliqués au flux audio ; un ordinateur sans périphérique audio peut jouer en silence.
 Au choix de la graine : chiffres pour éditer, Retour arrière pour effacer,
-flèches pour tirer une nouvelle graine. La graine choisie est conservée au lancement
+flèches pour tirer une nouvelle graine. La graine choisit aussi le décor. La graine choisie est conservée au lancement
 et affichée dans le HUD pour reproduire une partie.
 
 ## Règles
@@ -62,7 +62,8 @@ après un lancer peuvent être ramassées. La roulade abaisse le corps sans donn
 
 La progression exige un combattant vivant ayant gagné l'avantage. Le coureur
 conserve son équipement au passage de salle ; le défenseur réapparaît après
-un délai. Il faut atteindre la sortie de la salle terminale pour gagner.
+un délai de 5 secondes, ou 1,5 seconde si les deux combattants sont morts. Les nuages
+effondrés repoussent après 6 secondes. Il faut atteindre la sortie de la salle terminale pour gagner.
 Une nouvelle partie remet les statistiques à zéro.
 
 ## Tests
