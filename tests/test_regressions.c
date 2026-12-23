@@ -7,6 +7,7 @@
 #include "game/ai/ai_internal.h"
 static Arena a;
 static CombatState c;
+
 static void setup(void)
 {
     ArenaOptions o = arena_options_default();
@@ -19,18 +20,27 @@ static void setup(void)
         c.fighters[i].state.grounded = true;
     }
 }
-int main(void)
+
+static void ai_can_raise_guard(void)
 {
     setup();
     PlayerCommand cmd = ai_action_to_command(AI_ACTION_LINE_HIGH);
     fighter_apply_command(&c.fighters[0], &cmd, FIXED_DT);
     assert(c.fighters[0].state.sword_line == SWORD_LINE_HIGH);
+}
+
+static void thrust_in_the_back_kills(void)
+{
     setup();
     c.fighters[0].state.is_attacking = true;
     c.fighters[1].state.facing_right = true;
     combat_resolve_attacks(&c);
     assert(!c.fighters[1].state.alive);
     assert(c.fighters[0].state.has_sword);
+}
+
+static void crossed_thrusts_kill_both(void)
+{
     setup();
     for (int i = 0; i < 2; i++)
         c.fighters[i].state.is_attacking = true;
@@ -39,17 +49,30 @@ int main(void)
     combat_resolve_attacks(&c);
     assert(!c.fighters[0].state.alive && !c.fighters[1].state.alive);
     assert(!c.kill_counts_for_progress);
+}
+
+static void stun_keeps_momentum(void)
+{
     setup();
+    PlayerCommand cmd = {0};
     c.fighters[0].state.is_stunned = true;
     c.fighters[0].state.vel.x = -400;
-    cmd = (PlayerCommand){0};
     fighter_apply_command(&c.fighters[0], &cmd, FIXED_DT);
     assert(c.fighters[0].state.vel.x < -300);
+}
+
+static void air_attack_starts(void)
+{
     setup();
+    PlayerCommand cmd = {0};
     c.fighters[0].state.grounded = false;
     cmd.thrust_pressed = true;
     fighter_apply_command(&c.fighters[0], &cmd, FIXED_DT);
     assert(c.fighters[0].state.is_attacking);
+}
+
+static void walls_stop_movement(void)
+{
     setup();
     Room room = {0};
     room.width_tiles = 40;
@@ -61,7 +84,12 @@ int main(void)
     fighter_resolve_world_collision(&c.fighters[0], &room, FIXED_DT);
     assert(c.fighters[0].state.pos.x + PLAYER_WIDTH <= 128);
     assert(c.fighters[0].state.pos.y == 320);
+}
+
+static void disarmed_fighter_picks_sword_up(void)
+{
     setup();
+    PlayerCommand cmd = {0};
     c.fighters[0].state.is_attacking = true;
     c.fighters[1].state.guard_changed = true;
     combat_resolve_attacks(&c);
@@ -74,6 +102,10 @@ int main(void)
     PlayerCommand idle = {0};
     combat_step(&c, &a, &cmd, &idle, FIXED_DT);
     assert(c.fighters[0].state.has_sword);
+}
+
+static void runner_changes_room_only_when_alive(void)
+{
     Game g = {0};
     FrameInput input = {0};
     assert(game_init(&g));
@@ -98,6 +130,10 @@ int main(void)
     game_start_match(&g);
     assert(g.match_stats.kills[0] == 0);
     game_shutdown(&g);
+}
+
+static void config_round_trips_and_rejects_garbage(void)
+{
     GameConfig before, after;
     config_set_defaults(&before);
     before.keybinds[0].keys[0] = 11;
@@ -111,6 +147,19 @@ int main(void)
     fclose(f);
     assert(!config_load(&after));
     remove(CONFIG_FILENAME);
+}
+
+int main(void)
+{
+    ai_can_raise_guard();
+    thrust_in_the_back_kills();
+    crossed_thrusts_kill_both();
+    stun_keeps_momentum();
+    air_attack_starts();
+    walls_stop_movement();
+    disarmed_fighter_picks_sword_up();
+    runner_changes_room_only_when_alive();
+    config_round_trips_and_rejects_garbage();
     puts("Regression scenarios passed");
     return 0;
 }
