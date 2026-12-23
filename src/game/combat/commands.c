@@ -46,10 +46,15 @@ static void update_guard(FighterState *state, const PlayerCommand *cmd)
         state->up_hold_time >= THROW_STANCE_DELAY && state->sword_line == SWORD_LINE_HIGH;
 }
 
+static bool attack_is_a_throw(const FighterState *state)
+{
+    return state->throw_ready && state->has_sword;
+}
+
 static bool can_dive_kick(const FighterState *state, const PlayerCommand *cmd)
 {
     return cmd->thrust_pressed && !state->grounded && state->wall_direction == 0 &&
-           !state->is_attacking;
+           !state->is_attacking && !attack_is_a_throw(state);
 }
 
 static void start_dive_kick(Fighter *fighter)
@@ -81,8 +86,8 @@ static void refresh_guard_after_run(FighterState *state)
 static void try_start_thrust(Fighter *fighter)
 {
     FighterState *state = &fighter->state;
-    if (state->action == FIGHTER_ACTION_ROLL || state->thrust_buffer_timer <= 0 ||
-        state->attack_cooldown > 0)
+    if (!state->grounded || state->action == FIGHTER_ACTION_ROLL ||
+        state->thrust_buffer_timer <= 0 || state->attack_cooldown > 0)
         return;
     f32 lunge = fighter->stats.move_speed * THRUST_LUNGE_SPEED_MULTIPLIER;
     f32 max_speed = fighter->stats.move_speed * THRUST_LUNGE_MAX_MULTIPLIER;
@@ -108,7 +113,7 @@ static bool slide_while_helpless(FighterState *state)
     return true;
 }
 
-static bool is_rolling(const FighterState *state)
+bool fighter_is_rolling(const FighterState *state)
 {
     return state->action == FIGHTER_ACTION_ROLL && state->action_duration > 0;
 }
@@ -119,7 +124,7 @@ void fighter_apply_command(Fighter *fighter, const PlayerCommand *cmd, f32 dt)
     if (!state->alive)
         return;
     try_get_up(state, cmd);
-    if (slide_while_helpless(state) || is_rolling(state))
+    if (slide_while_helpless(state) || fighter_is_rolling(state))
         return;
 
     bool was_running = state->action == FIGHTER_ACTION_RUN;
@@ -130,7 +135,7 @@ void fighter_apply_command(Fighter *fighter, const PlayerCommand *cmd, f32 dt)
         start_dive_kick(fighter);
         return;
     }
-    if (cmd->thrust_pressed)
+    if (cmd->thrust_pressed && !attack_is_a_throw(state))
         state->thrust_buffer_timer = THRUST_INPUT_BUFFER_TIME;
     if (state->is_attacking || state->action == FIGHTER_ACTION_THROW)
     {

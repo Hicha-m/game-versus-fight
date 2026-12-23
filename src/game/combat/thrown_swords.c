@@ -23,7 +23,7 @@ static bool can_throw(const FighterState *state, const PlayerCommand *cmd)
 {
     bool requested = cmd->throw_pressed || (cmd->thrust_pressed && state->throw_ready);
     return requested && state->alive && state->has_sword && !state->is_stunned &&
-           !state->is_attacking;
+           !state->is_attacking && !fighter_is_rolling(state) && state->parry_recovery_timer <= 0;
 }
 
 void combat_try_spawn_throw(CombatState *combat, i32 fighter_index, const PlayerCommand *cmd)
