@@ -3,24 +3,28 @@
 
 #include "core/types.h"
 
-typedef enum AIDifficulty {
+typedef enum AIDifficulty
+{
     AI_DIFFICULTY_EASY = 0,
     AI_DIFFICULTY_MEDIUM,
     AI_DIFFICULTY_HARD,
     AI_DIFFICULTY_EXPERT
 } AIDifficulty;
 
-typedef enum AIAlgorithm {
-    AI_ALGO_SCRIPTED = 0,
-    AI_ALGO_MINIMAX,
-    AI_ALGO_MINIMAX_ALPHA_BETA
-} AIAlgorithm;
+#define AI_DIFFICULTY_COUNT 4
 
-typedef enum AIGameplayMode {
-    AI_MODE_DEFENSIVE = 0,
-    AI_MODE_BALANCED,
-    AI_MODE_TACTICAL,
-    AI_MODE_AGGRESSIVE
-} AIGameplayMode;
+typedef enum AIPlan
+{
+    AI_PLAN_HOLD = 0,
+    AI_PLAN_ADVANCE,
+    AI_PLAN_RETREAT,
+    AI_PLAN_STRIKE,
+    AI_PLAN_DISARM,
+    AI_PLAN_THROW,
+    AI_PLAN_DIVE,
+    AI_PLAN_SLIDE,
+    AI_PLAN_LEAP,
+    AI_PLAN_COUNT
+} AIPlan;
 
 #endif

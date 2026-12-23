@@ -1,160 +1,53 @@
-#include <string.h>
-#include <stdbool.h>
+#include <math.h>
 
 #include "game/arena/arena.h"
-#include "arena_internal.h"
 
-static bool visited[ROOM_HEIGHT_TILES][ROOM_MAX_WIDTH_TILES];
-
-static bool tile_is_walkable(const Room* room, i32 tx, i32 ty)
+static i32 tile_index(f32 position)
 {
-    TileType tile;
-
-    if (!room_is_inside(room, tx, ty)) {
-        return false;
-    }
-
-    tile = room_get_tile(room, tx, ty);
-    return (tile == TILE_PLATFORM || tile == TILE_EMPTY);
+    return (i32)floorf(position / TILE_SIZE);
 }
 
-static void accessibility_bfs(const Room* room, i32 start_tx, i32 start_ty)
+static bool body_is_inside(const Room *room, Vec2 body)
 {
-    i32 queue_head = 0;
-    i32 queue_tail = 0;
-    i32 queue_tx[ROOM_HEIGHT_TILES * ROOM_MAX_WIDTH_TILES];
-    i32 queue_ty[ROOM_HEIGHT_TILES * ROOM_MAX_WIDTH_TILES];
-    i32 max_queue = ROOM_HEIGHT_TILES * ROOM_MAX_WIDTH_TILES;
+    return body.x >= 0 && body.y >= 0 && body.x + PLAYER_WIDTH <= room->width_tiles * TILE_SIZE &&
+           body.y + PLAYER_HEIGHT < room->height_tiles * TILE_SIZE;
+}
 
-    if (!tile_is_walkable(room, start_tx, start_ty)) {
-        return;
-    }
-
-    queue_tx[queue_tail] = start_tx;
-    queue_ty[queue_tail] = start_ty;
-    queue_tail++;
-    visited[start_ty][start_tx] = true;
-
-    while (queue_head < queue_tail && queue_head < max_queue) {
-        i32 tx = queue_tx[queue_head];
-        i32 ty = queue_ty[queue_head];
-        queue_head++;
-
-        i32 neighbors_tx[] = {tx - 1, tx + 1, tx, tx};
-        i32 neighbors_ty[] = {ty, ty, ty - 1, ty + 1};
-        int i;
-
-        for (i = 0; i < 4; ++i) {
-            i32 nx = neighbors_tx[i];
-            i32 ny = neighbors_ty[i];
-
-            if (room_is_inside(room, nx, ny) &&
-                !visited[ny][nx] &&
-                tile_is_walkable(room, nx, ny)) {
-
-                visited[ny][nx] = true;
-                queue_tx[queue_tail] = nx;
-                queue_ty[queue_tail] = ny;
-                queue_tail++;
-
-                if (queue_tail >= max_queue) {
-                    return;
-                }
-            }
+static bool body_is_free(const Room *room, Vec2 body)
+{
+    i32 last_row = tile_index(body.y + PLAYER_HEIGHT - 0.01f);
+    i32 last_column = tile_index(body.x + PLAYER_WIDTH - 0.01f);
+    for (i32 row = tile_index(body.y); row <= last_row; row++)
+        for (i32 column = tile_index(body.x); column <= last_column; column++)
+        {
+            TileType tile = room_get_tile(room, column, row);
+            if (tile == TILE_SOLID || tile == TILE_HAZARD)
+                return false;
         }
-    }
-}
-
-bool room_validate_accessibility(const Room* room)
-{
-    i32 attacker_tx, attacker_ty;
-    i32 defender_tx, defender_ty;
-    bool found_attacker = false;
-    bool found_defender = false;
-
-    if (!room) {
-        return false;
-    }
-
-    memset(visited, 0, sizeof(visited));
-
-    attacker_tx = (i32)(room->spawns.attacker_spawn.x / TILE_SIZE);
-    attacker_ty = (i32)(room->spawns.attacker_spawn.y / TILE_SIZE);
-
-    defender_tx = (i32)(room->spawns.defender_spawn.x / TILE_SIZE);
-    defender_ty = (i32)(room->spawns.defender_spawn.y / TILE_SIZE);
-
-    accessibility_bfs(room, attacker_tx, attacker_ty);
-
-    if (room_is_inside(room, defender_tx, defender_ty)) {
-        found_defender = visited[defender_ty][defender_tx];
-    }
-
-    memset(visited, 0, sizeof(visited));
-    accessibility_bfs(room, defender_tx, defender_ty);
-
-    if (room_is_inside(room, attacker_tx, attacker_ty)) {
-        found_attacker = visited[attacker_ty][attacker_tx];
-    }
-
-    return (found_attacker && found_defender);
-}
-
-bool room_validate_spawns(const Room* room)
-{
-    i32 attacker_tx, attacker_ty;
-    i32 defender_tx, defender_ty;
-    TileType attacker_tile, defender_tile;
-
-    if (!room) {
-        return false;
-    }
-
-    attacker_tx = (i32)(room->spawns.attacker_spawn.x / TILE_SIZE);
-    attacker_ty = (i32)(room->spawns.attacker_spawn.y / TILE_SIZE);
-
-    defender_tx = (i32)(room->spawns.defender_spawn.x / TILE_SIZE);
-    defender_ty = (i32)(room->spawns.defender_spawn.y / TILE_SIZE);
-
-    if (!room_is_inside(room, attacker_tx, attacker_ty) ||
-        !room_is_inside(room, defender_tx, defender_ty)) {
-        return false;
-    }
-
-    attacker_tile = room_get_tile(room, attacker_tx, attacker_ty);
-    defender_tile = room_get_tile(room, defender_tx, defender_ty);
-
-    if (attacker_tile == TILE_HAZARD || defender_tile == TILE_HAZARD) {
-        return false;
-    }
-
-    if (attacker_tx == defender_tx && attacker_ty == defender_ty) {
-        return false;
-    }
-
-    if (room_get_tile(room, attacker_tx, attacker_ty + 1) == TILE_EMPTY) {
-        return false;
-    }
-    if (room_get_tile(room, defender_tx, defender_ty + 1) == TILE_EMPTY) {
-        return false;
-    }
-
     return true;
 }
 
-bool room_validate_complete(const Room* room)
+static bool body_is_supported(const Room *room, Vec2 body)
 {
-    if (!room) {
-        return false;
-    }
+    i32 row = tile_index(body.y + PLAYER_HEIGHT + 0.01f);
+    TileType support = room_get_tile(room, tile_index(body.x), row);
+    return support == TILE_SOLID || support == TILE_PLATFORM || support == TILE_CLOUD;
+}
 
-    if (!room_validate_spawns(room)) {
-        return false;
-    }
+static bool spawn_is_valid(const Room *room, Vec2 spawn)
+{
+    return body_is_inside(room, spawn) && body_is_free(room, spawn) &&
+           body_is_supported(room, spawn);
+}
 
-    if (!room_validate_accessibility(room)) {
+bool room_validate_spawns(const Room *room)
+{
+    if (!room || room->width_tiles <= 0 || room->width_tiles > ROOM_MAX_WIDTH_TILES ||
+        room->height_tiles != ROOM_HEIGHT_TILES)
         return false;
-    }
-
-    return true;
+    Vec2 attacker = room->spawns.attacker_spawn;
+    Vec2 defender = room->spawns.defender_spawn;
+    bool apart = fabsf(attacker.x - defender.x) >= PLAYER_WIDTH ||
+                 fabsf(attacker.y - defender.y) >= PLAYER_HEIGHT;
+    return apart && spawn_is_valid(room, attacker) && spawn_is_valid(room, defender);
 }

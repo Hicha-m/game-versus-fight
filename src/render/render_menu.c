@@ -1,339 +1,146 @@
+#include "render_internal.h"
+
 #include <stdio.h>
 
-#include "render_internal.h"
 #include "engine/input.h"
-#include "core/constants.h"
 
-#define MENU_ITEM_HEIGHT 50
-#define MENU_ITEM_Y_START 200
-#define MENU_CENTER_X (WINDOW_WIDTH / 2)
+#define MENU_CENTER_X (WINDOW_WIDTH / 2.0f)
+#define MENU_TITLE_Y 90.0f
+#define MENU_ITEMS_Y 200.0f
+#define MENU_ITEM_SPACING 56.0f
+#define MENU_ITEM_HEIGHT 44.0f
+#define MENU_ITEM_WIDTH 440.0f
+#define MENU_LABEL_SIZE 100
+#define MENU_MAX_LABELS 6
 
-static void render_menu_text(SDL_Renderer* renderer, f32 x, f32 y, const char* text)
+typedef struct MenuScreen
 {
-    if (!renderer || !text) {
+    const char *title;
+    const char *labels[MENU_MAX_LABELS];
+    const char *hint;
+} MenuScreen;
+
+static const SDL_Color item_color = {70, 66, 78, 255};
+static const SDL_Color selected_color = {198, 62, 48, 255};
+static const SDL_Color hint_color = {180, 180, 190, 255};
+
+static const MenuScreen screens[] = {
+    [MENU_STATE_MAIN] = {WINDOW_TITLE,
+                         {"PLAY", "OPTIONS", "QUIT"},
+                         "UP/DOWN: Move | SPACE/J: Select | K: Back | ESC: Quit"},
+    [MENU_STATE_PLAY_MODE] = {"SELECT MODE",
+                              {"SOLO", "MULTIPLAYER"},
+                              "UP/DOWN: Choose | SPACE/J: Select | K: Back"},
+    [MENU_STATE_DIFFICULTY] = {"SELECT DIFFICULTY",
+                               {"EASY", "MEDIUM", "HARD", "EXPERT"},
+                               "UP/DOWN: Choose | SPACE/J: Select | K: Back"},
+    [MENU_STATE_OPTIONS] = {"OPTIONS",
+                            {"AUDIO", "KEYBINDS", "TOGGLE FULLSCREEN"},
+                            "UP/DOWN: Move | SPACE/J: Select | K: Back"},
+    [MENU_STATE_OPTIONS_AUDIO] = {"AUDIO SETTINGS",
+                                  {0},
+                                  "UP/DOWN: Choose | LEFT/RIGHT: Adjust | K: Back"},
+    [MENU_STATE_OPTIONS_KEYBINDS] =
+        {NULL, {0}, "UP/DOWN: Action | LEFT/RIGHT: Player | Select: Rebind | Back: Return"},
+    [MENU_STATE_PAUSE] = {"PAUSED",
+                          {"RESUME", "BACK TO MENU"},
+                          "UP/DOWN: Choose | SPACE/J: Select | ESC: Resume"},
+    [MENU_STATE_ARENA_MODE] = {"ARENA",
+                               {"CASTLE", "WILDS", "MINES", "CLOUDS", "PROCEDURAL", "CORRIDOR"},
+                               "UP/DOWN: Choose | SPACE/J: Select | K: Back"},
+    [MENU_STATE_ARENA_DIFFICULTY] = {"ARENA DIFFICULTY",
+                                     {0},
+                                     "LEFT/RIGHT: Adjust | SPACE/J: Next | K: Back"},
+    [MENU_STATE_ARENA_SEED] =
+        {"ARENA SEED",
+         {0},
+         "DIGITS: Edit | BACKSPACE: Delete | ARROWS: Random | SPACE/J: Start | K: Back"},
+};
+
+static void render_item(SDL_Renderer *renderer, i32 index, i32 selected, const char *label)
+{
+    f32 y = MENU_ITEMS_Y + index * MENU_ITEM_SPACING;
+    SDL_FRect box = {MENU_CENTER_X - MENU_ITEM_WIDTH * 0.5f, y, MENU_ITEM_WIDTH, MENU_ITEM_HEIGHT};
+    draw_rect(renderer, box, index == selected ? selected_color : item_color);
+    draw_text_centered(renderer, MENU_CENTER_X, y + 14, 2, label, color_white);
+}
+
+static void render_labels(SDL_Renderer *renderer, const MenuContext *menu, const MenuScreen *screen)
+{
+    for (i32 i = 0; i < MENU_MAX_LABELS && screen->labels[i]; i++)
+        render_item(renderer, i, menu_get_selected_option(menu), screen->labels[i]);
+}
+
+static void render_audio_items(SDL_Renderer *renderer, const MenuContext *menu)
+{
+    const GameConfig *config = menu_get_config(menu);
+    const char *const names[] = {"MASTER", "MUSIC", "SFX"};
+    const f32 volumes[] = {config->master_volume, config->music_volume, config->sfx_volume};
+    for (i32 i = 0; i < (i32)SDL_arraysize(names); i++)
+    {
+        char label[MENU_LABEL_SIZE];
+        snprintf(label, sizeof(label), "%s: %d%%", names[i], (i32)(volumes[i] * 100.0f + 0.5f));
+        render_item(renderer, i, menu_get_selected_option(menu), label);
+    }
+}
+
+static void render_keybind_items(SDL_Renderer *renderer, const MenuContext *menu)
+{
+    static const char *const names[ACTION_COUNT] = {"RIGHT", "LEFT",   "UP",   "DOWN",
+                                                    "JUMP",  "THRUST", "THROW"};
+    char label[MENU_LABEL_SIZE];
+    snprintf(label, sizeof(label), "PLAYER %d - %s", menu->keybind_player + 1,
+             menu->capturing_key ? "PRESS A KEY (ESC CANCELS)" : "SELECT AN ACTION");
+    draw_text_centered(renderer, MENU_CENTER_X, MENU_TITLE_Y, 3, label, color_white);
+    for (i32 i = 0; i < ACTION_COUNT; i++)
+    {
+        SDL_Scancode code = (SDL_Scancode)menu->config.keybinds[menu->keybind_player].keys[i];
+        snprintf(label, sizeof(label), "%s: %s", names[i], SDL_GetScancodeName(code));
+        render_item(renderer, i, menu_get_selected_option(menu), label);
+    }
+}
+
+static void render_value(SDL_Renderer *renderer, const char *format, u32 value)
+{
+    char label[MENU_LABEL_SIZE];
+    snprintf(label, sizeof(label), format, value);
+    draw_text_centered(renderer, MENU_CENTER_X, MENU_ITEMS_Y, 3, label, player_colors[0]);
+}
+
+static void render_screen_values(SDL_Renderer *renderer, const MenuContext *menu, MenuState state)
+{
+    switch (state)
+    {
+    case MENU_STATE_OPTIONS_AUDIO:
+        render_audio_items(renderer, menu);
+        break;
+    case MENU_STATE_OPTIONS_KEYBINDS:
+        render_keybind_items(renderer, menu);
+        break;
+    case MENU_STATE_ARENA_DIFFICULTY:
+        render_value(renderer, "DIFFICULTY: %u / 10", (u32)menu->arena_options.difficulty);
+        break;
+    case MENU_STATE_ARENA_SEED:
+        render_value(renderer, "SEED: %u", menu->arena_options.seed);
+        break;
+    default:
+        break;
+    }
+}
+
+void render_menu(SDL_Renderer *renderer, const MenuContext *menu)
+{
+    if (!renderer || !menu)
         return;
-    }
-    SDL_SetRenderDrawColor(renderer, 240, 240, 240, 255);
-    SDL_RenderDebugText(renderer, x, y, text);
-}
-
-static void render_menu_option(
-    SDL_Renderer* renderer,
-    f32 x,
-    f32 y,
-    f32 w,
-    f32 h,
-    const char* text,
-    bool selected
-)
-{
-    SDL_FRect rect = {x, y, w, h};
-
-    if (selected) {
-        SDL_SetRenderDrawColor(renderer, 100, 200, 100, 255);
-    } else {
-        SDL_SetRenderDrawColor(renderer, 100, 100, 100, 255);
-    }
-    SDL_RenderFillRect(renderer, &rect);
-
-    render_menu_text(renderer, x + 10.0f, y + 15.0f, text);
-}
-
-static void render_menu_main(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    const char* labels[] = {
-        "PLAY",
-        "OPTIONS",
-        "QUIT"
-    };
-    i32 option_count = 3;
-    i32 selected = menu_get_selected_option(menu);
-
-    for (i32 i = 0; i < option_count; i++) {
-        render_menu_option(
-            renderer,
-            MENU_CENTER_X - 100.0f,
-            MENU_ITEM_Y_START + i * MENU_ITEM_HEIGHT,
-            200.0f,
-            40.0f,
-            labels[i],
-            i == selected
-        );
-    }
-}
-
-static void render_menu_play_mode(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    const char* labels[] = {
-        "SOLO",
-        "MULTIPLAYER"
-    };
-    i32 option_count = 2;
-    i32 selected = menu_get_selected_option(menu);
-
-    render_menu_text(renderer, MENU_CENTER_X - 150.0f, 100.0f, "SELECT MODE");
-
-    for (i32 i = 0; i < option_count; i++) {
-        render_menu_option(
-            renderer,
-            MENU_CENTER_X - 100.0f,
-            MENU_ITEM_Y_START + i * MENU_ITEM_HEIGHT,
-            200.0f,
-            40.0f,
-            labels[i],
-            i == selected
-        );
-    }
-}
-
-static void render_menu_difficulty(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    const char* labels[] = {
-        "EASY",
-        "MEDIUM",
-        "HARD",
-        "EXPERT"
-    };
-    i32 option_count = 4;
-    i32 selected = menu_get_selected_option(menu);
-
-    render_menu_text(renderer, MENU_CENTER_X - 200.0f, 100.0f, "SELECT DIFFICULTY");
-
-    for (i32 i = 0; i < option_count; i++) {
-        render_menu_option(
-            renderer,
-            MENU_CENTER_X - 100.0f,
-            MENU_ITEM_Y_START + i * MENU_ITEM_HEIGHT,
-            200.0f,
-            40.0f,
-            labels[i],
-            i == selected
-        );
-    }
-}
-
-static void render_menu_options(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    const char* labels[] = {
-        "AUDIO",
-        "KEYBINDS"
-    };
-    i32 option_count = 2;
-    i32 selected = menu_get_selected_option(menu);
-
-    render_menu_text(renderer, MENU_CENTER_X - 150.0f, 100.0f, "OPTIONS");
-
-    for (i32 i = 0; i < option_count; i++) {
-        render_menu_option(
-            renderer,
-            MENU_CENTER_X - 100.0f,
-            MENU_ITEM_Y_START + i * MENU_ITEM_HEIGHT,
-            200.0f,
-            40.0f,
-            labels[i],
-            i == selected
-        );
-    }
-}
-
-static void render_menu_options_audio(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    const char* labels[] = {
-        "MASTER",
-        "MUSIC",
-        "SFX"
-    };
-    const GameConfig* config = menu_get_config(menu);
-    f32* volumes[] = {
-        (f32*)&config->master_volume,
-        (f32*)&config->music_volume,
-        (f32*)&config->sfx_volume
-    };
-    i32 option_count = 3;
-    i32 selected = menu_get_selected_option(menu);
-    char buffer[64];
-
-    render_menu_text(renderer, MENU_CENTER_X - 200.0f, 100.0f, "AUDIO SETTINGS");
-
-    for (i32 i = 0; i < option_count; i++) {
-        snprintf(buffer, sizeof(buffer), "%s: %d%%", labels[i], (i32)(*volumes[i] * 100.0f));
-
-        render_menu_option(
-            renderer,
-            MENU_CENTER_X - 150.0f,
-            MENU_ITEM_Y_START + i * MENU_ITEM_HEIGHT,
-            300.0f,
-            40.0f,
-            buffer,
-            i == selected
-        );
-    }
-}
-
-static void render_menu_options_keybinds(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    const char* action_names[] = {
-        "RIGHT",
-        "LEFT",
-        "UP",
-        "DOWN",
-        "JUMP",
-        "THRUST",
-        "THROW"
-    };
-    i32 action_count = ACTION_COUNT;
-    i32 selected = menu_get_selected_option(menu);
-
-    render_menu_text(renderer, MENU_CENTER_X - 200.0f, 100.0f, "KEYBINDS");
-
-    for (i32 i = 0; i < action_count; i++) {
-        render_menu_option(
-            renderer,
-            MENU_CENTER_X - 150.0f,
-            MENU_ITEM_Y_START + i * MENU_ITEM_HEIGHT,
-            300.0f,
-            40.0f,
-            action_names[i],
-            i == selected
-        );
-    }
-}
-
-static void render_menu_pause(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    const char* labels[] = {
-        "RESUME",
-        "BACK TO MENU"
-    };
-    i32 option_count = 2;
-    i32 selected = menu_get_selected_option(menu);
-
-    render_menu_text(renderer, MENU_CENTER_X - 150.0f, 100.0f, "PAUSED");
-
-    for (i32 i = 0; i < option_count; i++) {
-        render_menu_option(
-            renderer,
-            MENU_CENTER_X - 100.0f,
-            MENU_ITEM_Y_START + i * MENU_ITEM_HEIGHT,
-            200.0f,
-            40.0f,
-            labels[i],
-            i == selected
-        );
-    }
-}
-
-static void render_menu_arena_mode(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    const char* labels[] = {
-        "DEFAULT",
-        "PROCEDURAL",
-        "CORRIDOR"
-    };
-    i32 option_count = 3;
-    i32 selected = menu_get_selected_option(menu);
-
-    render_menu_text(renderer, MENU_CENTER_X - 200.0f, 80.0f, "ARENA GENERATION MODE");
-
-    for (i32 i = 0; i < option_count; i++) {
-        render_menu_option(
-            renderer,
-            MENU_CENTER_X - 100.0f,
-            MENU_ITEM_Y_START + i * MENU_ITEM_HEIGHT,
-            200.0f,
-            40.0f,
-            labels[i],
-            i == selected
-        );
-    }
-}
-
-static void render_menu_arena_difficulty(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    char difficulty_text[64];
-    i32 difficulty = menu->arena_options.difficulty;
-
-    render_menu_text(renderer, MENU_CENTER_X - 250.0f, 100.0f, "ARENA DIFFICULTY");
-
-    snprintf(difficulty_text, sizeof(difficulty_text), "DIFFICULTY: %d / 10", difficulty);
-    render_menu_text(renderer, MENU_CENTER_X - 150.0f, 180.0f, difficulty_text);
-
-    render_menu_text(renderer, MENU_CENTER_X - 150.0f, 250.0f, "LEFT/RIGHT: Adjust | SPACE/J: Next");
-}
-
-static void render_menu_arena_seed(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    char seed_text[64];
-
-    render_menu_text(renderer, MENU_CENTER_X - 200.0f, 100.0f, "ARENA SEED");
-
-    snprintf(seed_text, sizeof(seed_text), "SEED: %u", menu->arena_options.seed);
-    render_menu_text(renderer, MENU_CENTER_X - 100.0f, 180.0f, seed_text);
-
-    render_menu_text(renderer, MENU_CENTER_X - 200.0f, 250.0f, "AUTO-GENERATED FOR RANDOMIZATION");
-    render_menu_text(renderer, MENU_CENTER_X - 150.0f, 300.0f, "SPACE/J: Start | K: Back");
-}
-
-void render_menu(SDL_Renderer* renderer, const MenuContext* menu)
-{
-    MenuState state;
-    const char* instructions = NULL;
-
-    if (!renderer || !menu) {
+    MenuState state = menu_get_state(menu);
+    if ((size_t)state >= SDL_arraysize(screens))
         return;
-    }
-
-    state = menu_get_state(menu);
-
-    switch (state) {
-        case MENU_STATE_MAIN:
-            render_menu_main(renderer, menu);
-            instructions = "UP/DOWN: Move | SPACE/J: Select | K: Back | ESC: Quit";
-            break;
-        case MENU_STATE_PLAY_MODE:
-            render_menu_play_mode(renderer, menu);
-            instructions = "UP/DOWN: Choose | SPACE/J: Select | K: Back";
-            break;
-        case MENU_STATE_DIFFICULTY:
-            render_menu_difficulty(renderer, menu);
-            instructions = "UP/DOWN: Choose | SPACE/J: Select | K: Back";
-            break;
-        case MENU_STATE_OPTIONS:
-            render_menu_options(renderer, menu);
-            instructions = "UP/DOWN: Move | SPACE/J: Select | K: Back";
-            break;
-        case MENU_STATE_OPTIONS_AUDIO:
-            render_menu_options_audio(renderer, menu);
-            instructions = "UP/DOWN: Choose | LEFT/RIGHT: Adjust | K: Back";
-            break;
-        case MENU_STATE_OPTIONS_KEYBINDS:
-            render_menu_options_keybinds(renderer, menu);
-            instructions = "UP/DOWN: Move | K: Back";
-            break;
-        case MENU_STATE_PAUSE:
-            render_menu_pause(renderer, menu);
-            instructions = "UP/DOWN: Choose | SPACE/J: Select | ESC: Resume";
-            break;
-
-        case MENU_STATE_ARENA_MODE:
-            render_menu_arena_mode(renderer, menu);
-            instructions = "LEFT/RIGHT: Choose | SPACE/J: Select | K: Back";
-            break;
-        case MENU_STATE_ARENA_DIFFICULTY:
-            render_menu_arena_difficulty(renderer, menu);
-            instructions = "LEFT/RIGHT: Adjust | SPACE/J: Next | K: Back";
-            break;
-        case MENU_STATE_ARENA_SEED:
-            render_menu_arena_seed(renderer, menu);
-            instructions = "SPACE/J: Start | K: Back";
-            break;
-        default:
-            render_menu_text(renderer, 100.0f, 100.0f, "Unknown menu state");
-            break;
-    }
-
-    if (instructions) {
-        SDL_SetRenderDrawColor(renderer, 200, 200, 200, 255);
-        SDL_RenderDebugText(renderer, 50.0f, WINDOW_HEIGHT - 40.0f, instructions);
-    }
+    const MenuScreen *screen = &screens[state];
+    if (screen->title)
+        draw_text_centered(renderer, MENU_CENTER_X, MENU_TITLE_Y, 4, screen->title,
+                           player_colors[0]);
+    render_labels(renderer, menu, screen);
+    render_screen_values(renderer, menu, state);
+    draw_text_centered(renderer, MENU_CENTER_X, WINDOW_HEIGHT - 40.0f, 1.5f, screen->hint,
+                       hint_color);
 }

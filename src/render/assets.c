@@ -1,109 +1,109 @@
-#include "render/assets.h"
-#include "engine/sdl3_image_compat.h"
+#include "assets_private.h"
+#include "sdl3_image_compat.h"
 
 #include <stdio.h>
-#include <string.h>
 
 #define PATH_BUFFER_SIZE 512
 
-static SDL_Renderer *s_renderer = NULL;
-static SDL_Texture *s_textures[ASSET_TEX_COUNT] = {0};
+static SDL_Texture *textures[ASSET_TEX_COUNT];
 
+static const char *const texture_paths[ASSET_TEX_COUNT] = {
+    [ASSET_TEX_SWORD] = "assets/sprites/sSword/sSword_0",
+    [ASSET_TEX_PILLAR] = "assets/sprites/sPillarTest/sPillarTest_0",
+    [ASSET_TEX_WINDOW] = "assets/sprites/sGothicWindow/sGothicWindow_0",
+    [ASSET_TEX_CANDLE] = "assets/sprites/sWallCandle/sWallCandle_0",
+    [ASSET_TEX_LEAVES] = "assets/texture/Backgrounds/bLeavesLayer_0",
+    [ASSET_TEX_TREE] = "assets/texture/Backgrounds/bTrees_0",
+    [ASSET_TEX_TRUNK] = "assets/texture/Backgrounds/bTrunks_0",
+    [ASSET_TEX_BOULDERS] = "assets/texture/Backgrounds/bRocks_0",
+    [ASSET_TEX_DIRT] = "assets/texture/Backgrounds/bDirt_0",
+    [ASSET_TEX_CLOUD] = "assets/sprites/sCloud/sCloud_0",
+    [ASSET_TEX_GO_RIGHT] = "assets/sprites/sGO/sGO_1",
+    [ASSET_TEX_GO_LEFT] = "assets/sprites/sGO/sGO_2",
+    [ASSET_TEX_WINNER] = "assets/sprites/sWinner/sWinner_0",
+};
+
+static SDL_Surface *load_image_file(const char *path)
+{
 #if GAME_HAS_SDL3_IMAGE
-static const char *texture_rel_paths[ASSET_TEX_COUNT] = {
-    "assets/texture/Backgrounds/bForest_0.png",
-    "assets/sprites/sManNoWeaponStand/sManNoWeaponStand_0.png",
-    "assets/sprites/sManSwordStandMed/sManSwordStandMed_0.png",
-    "assets/sprites/sFlyingSword/sFlyingSword_0.png",
-};
+    return IMG_Load(path);
 #else
-static const char *texture_rel_paths[ASSET_TEX_COUNT] = {
-    "assets/texture/Backgrounds/bForest_0.bmp",
-    "assets/sprites/sManNoWeaponStand/sManNoWeaponStand_0.bmp",
-    "assets/sprites/sManSwordStandMed/sManSwordStandMed_0.bmp",
-    "assets/sprites/sFlyingSword/sFlyingSword_0.bmp",
-};
+    return SDL_LoadBMP(path);
 #endif
-
-static bool file_exists(const char *path)
-{
-    if (path == NULL) return false;
-    FILE *file = fopen(path, "rb");
-    if (file == NULL) return false;
-    fclose(file);
-    return true;
 }
 
-static bool resolve_asset_path(const char *relative_path, char *out_path, size_t out_size)
+static SDL_Surface *load_first_match(const char *path_without_extension)
 {
-    if (relative_path == NULL || out_path == NULL || out_size == 0) return false;
-
-    const char *prefixes[] = { "", "../", "../../" };
-    for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
-        snprintf(out_path, out_size, "%s%s", prefixes[i], relative_path);
-        if (file_exists(out_path)) return true;
-    }
-
-    out_path[0] = '\0';
-    return false;
-}
-
-static SDL_Texture *load_texture_from_path(const char *path)
-{
-    if (path == NULL || s_renderer == NULL) return NULL;
-
+    static const char *const prefixes[] = {"", "../", "../../"};
 #if GAME_HAS_SDL3_IMAGE
-    return IMG_LoadTexture(s_renderer, path);
+    static const char *const extensions[] = {".png", ".bmp"};
 #else
-    SDL_Surface *surface = SDL_LoadBMP(path);
-    if (surface == NULL) return NULL;
+    static const char *const extensions[] = {".bmp"};
+#endif
+    for (size_t p = 0; p < SDL_arraysize(prefixes); p++)
+        for (size_t e = 0; e < SDL_arraysize(extensions); e++)
+        {
+            char path[PATH_BUFFER_SIZE];
+            snprintf(path, sizeof(path), "%s%s%s", prefixes[p], path_without_extension,
+                     extensions[e]);
+            if (!SDL_GetPathInfo(path, NULL))
+                continue;
+            SDL_Surface *surface = load_image_file(path);
+            if (surface)
+                return surface;
+        }
+    return NULL;
+}
 
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(s_renderer, surface);
-    SDL_DestroySurface(surface);
+SDL_Surface *assets_load_surface(const char *path_without_extension)
+{
+    SDL_Surface *source = load_first_match(path_without_extension);
+    if (!source)
+        return NULL;
+    SDL_Surface *converted = SDL_ConvertSurface(source, SDL_PIXELFORMAT_RGBA32);
+    SDL_DestroySurface(source);
+    return converted;
+}
+
+SDL_Texture *assets_create_texture(SDL_Renderer *renderer, SDL_Surface *surface)
+{
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    if (texture)
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
     return texture;
-#endif
 }
 
 GameError assets_init(SDL_Renderer *renderer)
 {
-    if (renderer == NULL) return GAME_ERROR_INVALID_ARGUMENT;
-
-    s_renderer = renderer;
-    for (int i = 0; i < ASSET_TEX_COUNT; ++i) {
-        s_textures[i] = NULL;
-    }
-
-    for (int i = 0; i < ASSET_TEX_COUNT; ++i) {
-        char path[PATH_BUFFER_SIZE] = {0};
-
-        if (!resolve_asset_path(texture_rel_paths[i], path, sizeof(path))) {
-            SDL_Log("assets_init: missing texture '%s'", texture_rel_paths[i]);
+    if (!renderer)
+        return GAME_ERROR_INVALID_ARGUMENT;
+    assets_shutdown();
+    for (i32 i = 0; i < ASSET_TEX_COUNT; i++)
+    {
+        SDL_Surface *surface = assets_load_surface(texture_paths[i]);
+        if (!surface)
+        {
+            SDL_Log("assets_init: missing texture '%s'", texture_paths[i]);
             continue;
         }
-
-        s_textures[i] = load_texture_from_path(path);
-        if (s_textures[i] == NULL) {
-            SDL_Log("assets_init: failed loading '%s': %s", path, SDL_GetError());
-        }
+        textures[i] = assets_create_texture(renderer, surface);
+        SDL_DestroySurface(surface);
     }
-
-    SDL_Log("assets_init: textures loaded");
+    clips_load(renderer);
     return GAME_OK;
 }
 
 void assets_shutdown(void)
 {
-    for (int i = 0; i < ASSET_TEX_COUNT; ++i) {
-        if (s_textures[i] != NULL) {
-            SDL_DestroyTexture(s_textures[i]);
-            s_textures[i] = NULL;
-        }
+    for (i32 i = 0; i < ASSET_TEX_COUNT; i++)
+    {
+        SDL_DestroyTexture(textures[i]);
+        textures[i] = NULL;
     }
-    s_renderer = NULL;
+    clips_unload();
 }
 
 SDL_Texture *assets_get_texture(AssetTextureId id)
 {
-    if (id < 0 || id >= ASSET_TEX_COUNT) return NULL;
-    return s_textures[id];
+    return id >= 0 && id < ASSET_TEX_COUNT ? textures[id] : NULL;
 }
