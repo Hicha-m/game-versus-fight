@@ -99,6 +99,11 @@ static void confirm_keybind(MenuContext *menu)
     menu->capturing_key = true;
 }
 
+static void resume_match(MenuContext *menu)
+{
+    menu->pending_action = MENU_ACTION_RESUME;
+}
+
 static void confirm_pause(MenuContext *menu)
 {
     menu->pending_action =
@@ -173,6 +178,12 @@ static void adjust_seed(MenuContext *menu, const FrameInput *input)
         menu->arena_options.seed = menu_random_seed(menu);
 }
 
+static void leave_seed(MenuContext *menu)
+{
+    bool procedural = menu->arena_options.mode == ARENA_MODE_PROCEDURAL;
+    menu_set_state(menu, procedural ? MENU_STATE_ARENA_DIFFICULTY : MENU_STATE_ARENA_MODE);
+}
+
 static const MenuScreen screens[] = {
     [MENU_STATE_MAIN] = {.option_count = 3, .confirm = confirm_main},
     [MENU_STATE_PLAY_MODE] = {.option_count = 2,
@@ -201,12 +212,12 @@ static const MenuScreen screens[] = {
     [MENU_STATE_PAUSE] = {.option_count = 2,
                           .confirm = confirm_pause,
                           .back_inputs = BACK_ON_PAUSE,
-                          .back_action = MENU_ACTION_RESUME},
+                          .back = resume_match},
     [MENU_STATE_ARENA_MODE] = {.option_count = THEME_COUNT + 2,
                                .adjust = adjust_arena_mode,
                                .confirm = confirm_arena_mode,
                                .back_inputs = BACK_ON_THROW,
-                               .back_state = MENU_STATE_MAIN},
+                               .back_state = MENU_STATE_PLAY_MODE},
     [MENU_STATE_ARENA_DIFFICULTY] = {.adjust = adjust_arena_difficulty,
                                      .confirm = confirm_arena_difficulty,
                                      .back_inputs = BACK_ON_THROW,
@@ -215,7 +226,7 @@ static const MenuScreen screens[] = {
                                .adjust = adjust_seed,
                                .confirm = confirm_start_match,
                                .back_inputs = BACK_ON_THROW,
-                               .back_state = MENU_STATE_ARENA_DIFFICULTY},
+                               .back = leave_seed},
 };
 
 const MenuScreen *menu_screen(MenuState state)

@@ -15,7 +15,7 @@ typedef struct MenuScreen
     i32 option_count;
     u32 back_inputs;
     MenuState back_state;
-    MenuAction back_action;
+    void (*back)(MenuContext *menu);
     bool (*capture_input)(MenuContext *menu, const FrameInput *input);
     void (*adjust)(MenuContext *menu, const FrameInput *input);
     void (*confirm)(MenuContext *menu);
