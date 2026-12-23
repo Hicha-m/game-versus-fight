@@ -347,6 +347,17 @@ static int test_corpse_does_not_follow_the_runner_to_the_next_room(void)
     return 0;
 }
 
+static int test_dive_kick_never_thrusts_the_sword(void)
+{
+    prepare_duel(200, 700);
+    fighter(0)->action = FIGHTER_ACTION_DIVE_KICK;
+    fighter(0)->action_duration = 0.4f;
+    fighter(0)->action_time = 0.2f;
+    fighter(0)->is_attacking = true;
+    TEST_ASSERT_TRUE(combat_sword_reach(&combat.fighters[0]) == 0);
+    return 0;
+}
+
 int run_rules_tests(void)
 {
     TestCase cases[] = {
@@ -377,6 +388,7 @@ int run_rules_tests(void)
         {"defender_never_respawns_on_a_runner_near_the_exit",
          test_defender_never_respawns_on_a_runner_near_the_exit},
         {"respawn_avoids_an_opponent_on_the_spawn", test_respawn_avoids_an_opponent_on_the_spawn},
+        {"dive_kick_never_thrusts_the_sword", test_dive_kick_never_thrusts_the_sword},
         {"disarm_is_credited_to_its_author", test_disarm_is_credited_to_its_author},
     };
     return run_test_cases("rules", cases, (int)(sizeof(cases) / sizeof(cases[0])));

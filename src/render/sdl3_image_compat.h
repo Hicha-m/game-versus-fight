@@ -16,7 +16,7 @@ extern "C"
 {
 #endif
 
-    SDL_Texture *IMG_LoadTexture(SDL_Renderer *renderer, const char *file);
+    SDL_Surface *IMG_Load(const char *file);
 
 #ifdef __cplusplus
 }

@@ -46,7 +46,17 @@ add_library(game_core STATIC
     src/render/render.c
     src/render/render_menu.c
     src/render/render_victory.c
+    src/render/render_backdrop.c
+    src/render/render_camera.c
+    src/render/render_draw.c
+    src/render/render_fighters.c
+    src/render/render_hud.c
+    src/render/render_swords.c
+    src/render/render_tiles.c
     src/render/assets.c
+    src/render/clip_store.c
+    src/render/clip_table.c
+    src/render/fighter_pose.c
 
     src/utils/log.c
     src/utils/utils.c
@@ -127,6 +137,7 @@ if(GAME_BUILD_TESTS)
     )
     add_game_test(nidhogg_tests tests/test_nidhogg.c)
     add_game_test(audit_tests tests/test_audit.c)
+    add_game_test(animation_tests tests/test_animation.c)
     add_game_test(regression_tests tests/test_regressions.c)
     add_game_test(generation_tests tests/test_generation.c)
     add_test(NAME architecture_rules
