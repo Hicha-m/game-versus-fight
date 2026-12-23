@@ -73,12 +73,37 @@ static int test_game_update_ignores_null_input(void)
     return 0;
 }
 
+static MenuState state_after_back(MenuState state, ArenaGenerationMode mode)
+{
+    MenuContext menu = {0};
+    FrameInput input = {0};
+    menu_init(&menu);
+    menu.arena_options.mode = mode;
+    menu_set_state(&menu, state);
+    menu.selected_option = mode == ARENA_MODE_DEFAULT ? 0 : 3 + (i32)mode;
+    input.players[0].actions[ACTION_THROW].pressed = true;
+    menu_update(&menu, &input, FIXED_DT);
+    return menu_get_state(&menu);
+}
+
+static int test_menu_back_returns_to_previous_screen(void)
+{
+    TEST_ASSERT_EQ_INT(MENU_STATE_PLAY_MODE,
+                       state_after_back(MENU_STATE_ARENA_MODE, ARENA_MODE_DEFAULT));
+    TEST_ASSERT_EQ_INT(MENU_STATE_ARENA_DIFFICULTY,
+                       state_after_back(MENU_STATE_ARENA_SEED, ARENA_MODE_PROCEDURAL));
+    TEST_ASSERT_EQ_INT(MENU_STATE_ARENA_MODE,
+                       state_after_back(MENU_STATE_ARENA_SEED, ARENA_MODE_CORRIDOR));
+    return 0;
+}
+
 int run_game_tests(void)
 {
     TestCase cases[] = {
         {"init_initializes_match_state", test_game_init_initializes_match_state},
         {"update_pause_toggles_phase", test_game_update_pause_toggles_phase},
         {"update_ignores_null_input", test_game_update_ignores_null_input},
+        {"menu_back_returns_to_previous_screen", test_menu_back_returns_to_previous_screen},
     };
 
     return run_test_cases("game", cases, (int)(sizeof(cases) / sizeof(cases[0])));

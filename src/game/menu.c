@@ -92,8 +92,8 @@ static bool wants_back(const MenuScreen *screen, const FrameInput *input)
 
 static void go_back(MenuContext *menu, const MenuScreen *screen)
 {
-    if (screen->back_action != MENU_ACTION_NONE)
-        menu->pending_action = screen->back_action;
+    if (screen->back)
+        screen->back(menu);
     else
         menu_set_state(menu, screen->back_state);
 }
