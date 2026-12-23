@@ -34,7 +34,7 @@ typedef struct FrameInput
     PlayerInput players[MAX_PLAYERS];
     InputState pause;
     bool quit_requested;
-    u16 key_pressed; /* Physical key event, zero means none. */
+    u16 key_pressed;
 } FrameInput;
 
 void input_reset_frame(FrameInput *input);

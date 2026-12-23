@@ -92,8 +92,6 @@ bool config_validate(const GameConfig *config)
     return true;
 }
 
-/* Bounded JSON reader for the configuration schema. Parse into a temporary
- * object so malformed input cannot partially change live settings. */
 static void skip_space(const char **text)
 {
     while (isspace((unsigned char)**text))

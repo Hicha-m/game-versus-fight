@@ -3,7 +3,8 @@
 
 #include "game/ai/ai.h"
 
-typedef enum AIAction {
+typedef enum AIAction
+{
     AI_ACTION_ADVANCE = 0,
     AI_ACTION_RETREAT,
     AI_ACTION_JUMP,

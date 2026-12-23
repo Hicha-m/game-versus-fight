@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Requires git, a C compiler, CMake >=3.25 and make/ninja.
-# Installs SDL locally; never modifies system packages.
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 deps_dir="${GAME_DEPS_DIR:-$project_dir/.deps}"
 install_dir="$deps_dir/install"

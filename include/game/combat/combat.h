@@ -169,7 +169,6 @@ typedef struct CombatState
     i32 winner_index;
 } CombatState;
 
-/* Shared geometry: simulation and rendering use the same blade segment. */
 f32 combat_sword_reach(const Fighter *fighter);
 f32 combat_sword_y(const Fighter *fighter);
 void combat_emit(CombatState *combat, CombatEventType type, i32 actor, i32 target);

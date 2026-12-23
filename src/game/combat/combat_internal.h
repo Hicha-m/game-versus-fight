@@ -20,6 +20,10 @@ void combat_resolve_attacks(CombatState *combat);
 void combat_resolve_thrown_sword_hits(CombatState *combat);
 void combat_check_fall_deaths(CombatState *combat, const Room *room);
 
+bool room_body_hits_shape(const Room *room, f32 x, f32 y, f32 height);
+bool room_body_hits(const Room *room, f32 x, f32 y);
+FighterAction sword_line_to_attack_action(SwordLine line);
+
 RectF fighter_get_body_rect(const Fighter *fighter);
 bool fighters_in_attack_range(const Fighter *attacker, const Fighter *defender, bool armed);
 

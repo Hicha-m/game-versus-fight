@@ -397,7 +397,6 @@ void combat_step(CombatState *combat, Arena *arena, const PlayerCommand *p1_cmd,
                 combat_record_kill(combat, -1, i, false);
         }
     combat_update_respawns(combat, room, dt);
-    /* Facing is controlled by movement, including during a chase. */
 
     combat_update_kill_priority_timer(combat, dt);
     combat_check_camera_distance_kill(combat, arena);

@@ -1,7 +1,6 @@
 #include <math.h>
 #include "engine_internal.h"
 
-/* Small synthesized score and effects: no external files or codec dependency. */
 void engine_audio_start(Engine *engine)
 {
     SDL_AudioSpec spec = {.format = SDL_AUDIO_F32, .channels = 1, .freq = 24000};

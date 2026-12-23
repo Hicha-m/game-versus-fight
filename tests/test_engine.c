@@ -11,7 +11,6 @@ static Engine *try_init_engine(void)
         .window_height = 240,
     };
 
-    /* Keep tests runnable in headless environments (CI, containers). */
     SDL_SetLogPriorities(SDL_LOG_PRIORITY_CRITICAL);
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     return engine_create(&config);

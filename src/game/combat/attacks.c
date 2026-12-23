@@ -16,7 +16,6 @@ void combat_drop_sword(CombatState *combat, Vec2 pos)
             combat->ground_swords[i] = (GroundSword){true, pos};
             return;
         }
-    /* Replace the oldest slot when repeated respawns leave spare weapons. */
     combat->ground_swords[0] = (GroundSword){true, pos};
 }
 
@@ -56,7 +55,6 @@ f32 combat_sword_reach(const Fighter *fighter)
     f32 ratio = fighter->state.action_duration > 0
                     ? fighter->state.action_time / fighter->state.action_duration
                     : 0.5f;
-    /* Anticipation 0–20%, extension/contact 20–65%, recovery thereafter. */
     if (ratio < 0.2f || ratio > 0.65f)
         return SWORD_BODY_REACH_X;
     f32 extension = fminf(1.0f, (ratio - 0.2f) / 0.15f);
@@ -238,7 +236,6 @@ static void apply_parry_or_hit(CombatState *combat, Fighter *attacker, Fighter *
     {
         if (defender_has_matching_sword)
         {
-            /* A static same-height guard blocks; only a fresh blade crossing disarms. */
             attacker->state.is_attacking = false;
             attacker->state.vel.x = attacker->state.facing_right ? -90.0f : 90.0f;
             defender->state.vel.x = -attacker->state.vel.x;
@@ -420,7 +417,6 @@ void combat_resolve_attacks(CombatState *combat)
         apply_parry_or_hit(&first, &first.fighters[0], &first.fighters[1], 0, 1);
     if (p2->state.is_attacking)
         apply_parry_or_hit(&second, &second.fighters[1], &second.fighters[0], 1, 0);
-    /* Each direction observes the same tick snapshot. Merge effects by recipient. */
     for (i32 i = 0; i < MAX_PLAYERS; ++i)
     {
         FighterState left = first.fighters[i].state, right = second.fighters[i].state;

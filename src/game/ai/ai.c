@@ -442,8 +442,6 @@ static void simulate(CombatState *c, Arena *arena, PlayerCommand cmd, i32 actor)
     }
 }
 
-/* Both searches use the production simulation. Alpha-beta differs only by pruning.
- * Budget bounds worst-case work; metrics report visited nodes and peak stack estimate. */
 static f32 search(CombatState *state, Arena *arena, i32 self, i32 depth, i32 actor, f32 alpha,
                   f32 beta, bool prune, AIMetrics *metrics, i32 ply)
 {

@@ -8,7 +8,6 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 find_package(SDL3 REQUIRED CONFIG)
 
-# Try to find SDL3_image, but don't fail if not found (will use BMP fallback)
 find_package(SDL3_image CONFIG)
 
 add_library(game_core STATIC
@@ -23,8 +22,11 @@ add_library(game_core STATIC
     src/game/combat/character.c
     src/game/combat/physics.c
     src/game/combat/attacks.c
+    src/game/combat/action_state.c
+    src/game/combat/traversal.c
     src/game/ai/ai.c
     src/game/game.c
+    src/game/game_arena.c
     src/game/config.c
     src/game/menu.c
 
@@ -60,12 +62,10 @@ add_executable(game_app
 target_link_libraries(game_app PRIVATE game_core)
 target_link_libraries(game_core PUBLIC SDL3::SDL3)
 
-# Link SDL3_image if found, and set compile definition
 if(SDL3_image_FOUND)
     target_link_libraries(game_core PUBLIC SDL3_image::SDL3_image)
     target_compile_definitions(game_core PUBLIC GAME_HAS_SDL3_IMAGE=1)
     
-    # Try to find SDL3_image headers
     find_path(SDL3_IMAGE_INCLUDE_DIR NAMES SDL3_image/SDL_image.h SDL_image.h)
     if(SDL3_IMAGE_INCLUDE_DIR)
         target_compile_definitions(game_core PUBLIC GAME_HAS_SDL3_IMAGE_HEADER=1)
@@ -84,8 +84,6 @@ option(GAME_BUILD_TESTS "Build regression and integration tests" ON)
 
 if (GAME_BUILD_TESTS)
     enable_testing()
-
-    # Production and tests use the same simulation and platform build.
 
     add_executable(game_tests
         tests/test_main.c
