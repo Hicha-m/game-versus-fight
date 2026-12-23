@@ -9,7 +9,6 @@ static void update_projectile(CombatState *combat, const Room *room, ThrownSword
     if (!sword->active)
         return;
     sword->age += dt;
-    /* A thrown rapier travels level until contact, as in the reference game. */
 
     sword->rotation_deg += (sword->vel.x >= 0 ? 1 : -1) * THROW_PROJECTILE_SPIN_DPS * dt;
     i32 steps = (i32)ceilf(fmaxf(fabsf(sword->vel.x * dt), fabsf(sword->vel.y * dt)) / 4);
@@ -82,7 +81,7 @@ void fighter_integrate_velocity(Fighter *fighter, f32 dt)
     fighter->state.pos.y += fighter->state.vel.y * dt;
 }
 
-static bool body_hits_shape(const Room *room, f32 x, f32 y, f32 height)
+bool room_body_hits_shape(const Room *room, f32 x, f32 y, f32 height)
 {
     i32 x0 = (i32)floorf(x / TILE_SIZE), x1 = (i32)floorf((x + PLAYER_WIDTH - 0.01f) / TILE_SIZE);
     i32 y0 = (i32)floorf(y / TILE_SIZE), y1 = (i32)floorf((y + height - 0.01f) / TILE_SIZE);
@@ -93,9 +92,9 @@ static bool body_hits_shape(const Room *room, f32 x, f32 y, f32 height)
     return false;
 }
 
-static bool body_hits(const Room *room, f32 x, f32 y)
+bool room_body_hits(const Room *room, f32 x, f32 y)
 {
-    return body_hits_shape(room, x, y, PLAYER_HEIGHT);
+    return room_body_hits_shape(room, x, y, PLAYER_HEIGHT);
 }
 
 void fighter_resolve_world_collision(Fighter *f, const Room *room, f32 dt)
@@ -104,8 +103,8 @@ void fighter_resolve_world_collision(Fighter *f, const Room *room, f32 dt)
         return;
     f32 dx = f->state.vel.x * dt, dy = f->state.vel.y * dt;
     f32 x = f->state.pos.x - dx, y = f->state.pos.y - dy;
-    if (body_hits(room, x, y) &&
-        !body_hits_shape(room, x, y + PLAYER_HEIGHT / 2, PLAYER_HEIGHT / 2))
+    if (room_body_hits(room, x, y) &&
+        !room_body_hits_shape(room, x, y + PLAYER_HEIGHT / 2, PLAYER_HEIGHT / 2))
         f->state.crouching = true;
     f32 offset = fighter_get_body_rect(f).y - f->state.pos.y;
     f32 height = PLAYER_HEIGHT - offset;
@@ -117,7 +116,7 @@ void fighter_resolve_world_collision(Fighter *f, const Room *room, f32 dt)
     for (i32 i = 0; i < steps; i++)
     {
         f32 nx = x + dx / steps;
-        if (!body_hits_shape(room, nx, y + offset, height))
+        if (!room_body_hits_shape(room, nx, y + offset, height))
             x = nx;
         else
         {
@@ -143,7 +142,7 @@ void fighter_resolve_world_collision(Fighter *f, const Room *room, f32 dt)
                 }
             }
         }
-        if (platform || body_hits_shape(room, x, ny + offset, height))
+        if (platform || room_body_hits_shape(room, x, ny + offset, height))
         {
             if (dy >= 0)
                 grounded = true;
@@ -171,90 +170,4 @@ void fighter_resolve_world_collision(Fighter *f, const Room *room, f32 dt)
                 f->state.alive = false;
                 f->state.action = FIGHTER_ACTION_DEAD;
             }
-}
-
-/* Conservative certificate: actually traverse with the production motion solver.
- * Failure means regenerate/fallback, not proof that no human route exists. */
-bool combat_room_traversable(const Room *room)
-{
-    if (!room || room->width_tiles < 2 || room->width_tiles > ROOM_MAX_WIDTH_TILES ||
-        room->height_tiles != ROOM_HEIGHT_TILES)
-        return false;
-    for (i32 direction = -1; direction <= 1; direction += 2)
-    {
-        Fighter f = {0};
-        f.state.alive = true;
-        f.state.grounded = true;
-        f.stats = (FighterStats){PLAYER_MOVE_SPEED, PLAYER_JUMP_SPEED, PLAYER_GRAVITY,
-                                 PLAYER_MAX_FALL_SPEED};
-        if (!combat_safe_spawn(room,
-                               direction > 0 ? 0 : room->width_tiles * TILE_SIZE - PLAYER_WIDTH,
-                               &f.state.pos))
-            return false;
-        if (body_hits(room, f.state.pos.x, f.state.pos.y))
-            return false;
-        bool reached = false;
-        for (i32 tick = 0; tick < 1800; tick++)
-        {
-            f32 ahead = f.state.pos.x + PLAYER_WIDTH / 2 + direction * 48;
-            i32 tx = (i32)floorf(ahead / TILE_SIZE);
-            i32 floor = (i32)floorf((f.state.pos.y + PLAYER_HEIGHT + 4) / TILE_SIZE);
-            TileType below = room_get_tile(room, tx, floor);
-            bool obstacle = body_hits(room, f.state.pos.x + direction * 20, f.state.pos.y);
-            PlayerCommand cmd = {0};
-            cmd.right_pressed = direction > 0;
-            cmd.left_pressed = direction < 0;
-            cmd.jump_pressed =
-                f.state.grounded && (obstacle || below == TILE_EMPTY || below == TILE_HAZARD);
-            fighter_update_timers(&f, FIXED_DT);
-            fighter_apply_command(&f, &cmd, FIXED_DT);
-            fighter_apply_gravity(&f, FIXED_DT);
-            fighter_integrate_velocity(&f, FIXED_DT);
-            fighter_resolve_world_collision(&f, room, FIXED_DT);
-            if (!f.state.alive || f.state.pos.y > room->height_tiles * TILE_SIZE)
-                return false;
-            if (direction > 0 ? f.state.pos.x + PLAYER_WIDTH >= room->transition.right_trigger_x
-                              : f.state.pos.x <= room->transition.left_trigger_x)
-            {
-                reached = true;
-                break;
-            }
-        }
-        if (!reached)
-            return false;
-    }
-    return true;
-}
-
-bool combat_safe_spawn(const Room *room, f32 desired_x, Vec2 *out)
-{
-    if (!room || !out)
-        return false;
-    i32 center = (i32)(desired_x / TILE_SIZE);
-    for (i32 offset = 0; offset < room->width_tiles; offset++)
-        for (i32 sign = -1; sign <= 1; sign += 2)
-        {
-            i32 x = center + sign * offset;
-            if (x < 0 || x >= room->width_tiles)
-                continue;
-            for (i32 row = room->height_tiles - 1; row >= 2; row--)
-            {
-                TileType floor = room_get_tile(room, x, row);
-                Vec2 pos = {(f32)(x * TILE_SIZE), (f32)(row * TILE_SIZE) - PLAYER_HEIGHT};
-                if ((floor == TILE_SOLID || floor == TILE_PLATFORM || floor == TILE_CLOUD) &&
-                    !body_hits(room, pos.x, pos.y))
-                {
-                    bool hazard = false;
-                    for (i32 y = row - 2; y < row; y++)
-                        if (room_get_tile(room, x, y) == TILE_HAZARD)
-                            hazard = true;
-                    if (!hazard)
-                    {
-                        *out = pos;
-                        return true;
-                    }
-                }
-            }
-        }
-    return false;
 }

@@ -242,8 +242,6 @@ static void decor_rect(SDL_Renderer *renderer, f32 x, f32 y, f32 w, f32 h, u8 re
     SDL_RenderFillRect(renderer, &rect);
 }
 
-/* Original procedural pixel scenery: palette and silhouettes reference the genre,
- * while collision tiles remain the sole source of traversable geometry. */
 static void render_backdrop(SDL_Renderer *renderer, const Room *room, f32 camera)
 {
     if (room->theme == ARENA_THEME_CASTLE)

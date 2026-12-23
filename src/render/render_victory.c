@@ -67,7 +67,6 @@ void render_victory_screen(SDL_Renderer *renderer, const Game *game, i32 winner_
         SDL_SetRenderDrawColor(renderer, 155, 126, 43, 255);
         SDL_FRect floor = {0, 580, WINDOW_WIDTH, 140};
         SDL_RenderFillRect(renderer, &floor);
-        /* An original horned serpent silhouette celebrates the terminal run. */
         for (i32 i = 0; i < 22; i++)
         {
             f32 head = WINDOW_WIDTH + 180 - fminf(t, 2.4f) * 400 + fmaxf(0, t - 2.4f) * 1000;
