@@ -69,7 +69,6 @@ typedef struct FighterController
 
 typedef struct FighterState
 {
-
     f32 up_hold_time;
     f32 crouch_hold_time;
     bool crouching;
@@ -123,7 +122,6 @@ typedef struct ThrownSword
     SwordLine line;
     Vec2 pos;
     Vec2 vel;
-    f32 lifetime;
     f32 rotation_deg;
 } ThrownSword;
 
@@ -140,12 +138,14 @@ typedef enum CombatEventType
     COMBAT_EVENT_PARRY,
     COMBAT_EVENT_ATTACK
 } CombatEventType;
+
 typedef struct CombatEvent
 {
     CombatEventType type;
     i32 actor;
     i32 target;
 } CombatEvent;
+
 #define COMBAT_MAX_EVENTS 16
 
 typedef struct CombatState
@@ -164,9 +164,6 @@ typedef struct CombatState
     i32 kill_victim_index;
     bool kill_counts_for_progress;
     f32 kill_attacker_timer;
-
-    bool round_over;
-    i32 winner_index;
 } CombatState;
 
 f32 combat_sword_reach(const Fighter *fighter);
@@ -176,7 +173,6 @@ void combat_drop_sword(CombatState *combat, Vec2 pos);
 bool combat_safe_spawn(const Room *room, f32 desired_x, Vec2 *out);
 bool combat_room_traversable(const Room *room);
 bool combat_init(CombatState *combat);
-void combat_shutdown(CombatState *combat);
 
 void combat_reset_round(CombatState *combat, const Arena *arena);
 

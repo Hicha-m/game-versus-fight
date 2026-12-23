@@ -209,38 +209,6 @@ void game_handle_room_transitions(Game *game)
     }
 }
 
-void game_handle_round_end(Game *game)
-{
-    i32 winner;
-    i32 loser;
-
-    if (!game)
-    {
-        return;
-    }
-
-    winner = game->combat.winner_index;
-    loser = (winner == 0) ? 1 : 0;
-
-    game->match_stats.rounds_played++;
-
-    if (winner >= 0 && winner < MAX_PLAYERS)
-    {
-        game->match_stats.wins[winner]++;
-        game->match_stats.kills[winner]++;
-    }
-
-    if (loser >= 0 && loser < MAX_PLAYERS)
-    {
-        if (!game->combat.fighters[loser].state.has_sword)
-        {
-            game->match_stats.disarms[loser]++;
-        }
-    }
-
-    combat_reset_round(&game->combat, &game->arena);
-}
-
 bool game_init(Game *game)
 {
     if (!game)
@@ -274,7 +242,6 @@ bool game_init(Game *game)
 
     if (!ai_init(&game->ai_controllers[0]) || !ai_init(&game->ai_controllers[1]))
     {
-        combat_shutdown(&game->combat);
         arena_shutdown(&game->arena);
         menu_shutdown(&game->menu);
         return false;
@@ -301,7 +268,6 @@ void game_shutdown(Game *game)
     menu_shutdown(&game->menu);
     ai_shutdown(&game->ai_controllers[0]);
     ai_shutdown(&game->ai_controllers[1]);
-    combat_shutdown(&game->combat);
     arena_shutdown(&game->arena);
 }
 
@@ -456,20 +422,12 @@ void game_update(Game *game, const FrameInput *input, f32 dt)
     combat_step(&game->combat, &game->arena, &p1_cmd, &p2_cmd, dt);
     game_update_room_push_from_kill(game);
 
-    if (game->combat.round_over)
-    {
-        game_handle_round_end(game);
-        return;
-    }
-
     game_handle_room_transitions(game);
 
     {
         i32 winner = game_check_victory(game);
         if (winner >= 0 && winner < MAX_PLAYERS)
         {
-
-            game->combat.winner_index = winner;
 
             game->match_stats.rounds_played++;
             game->match_stats.wins[winner]++;
