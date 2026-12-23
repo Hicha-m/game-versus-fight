@@ -128,6 +128,56 @@ static int test_parried_attacker_recovers_guard(void)
     return 0;
 }
 
+static int test_sword_dropped_at_a_ledge_stays_on_it(void)
+{
+    prepare_duel(200, 900);
+    Room *room = arena_get_current_room(&arena);
+    room->tiles[FLOOR_ROW][PIT_COLUMN] = TILE_EMPTY;
+    combat_drop_sword(&combat, (Vec2){(PIT_COLUMN + 1) * TILE_SIZE - 10.0f, FLOOR_Y - 40});
+    step_idle(240);
+    TEST_ASSERT_TRUE(combat.ground_swords[0].active);
+    TEST_ASSERT_EQ_INT((int)FLOOR_Y, (int)combat.ground_swords[0].pos.y);
+    return 0;
+}
+
+static int test_sword_falling_into_a_pit_is_lost(void)
+{
+    prepare_duel(200, 900);
+    Room *room = arena_get_current_room(&arena);
+    room->tiles[FLOOR_ROW][PIT_COLUMN] = TILE_EMPTY;
+    combat_drop_sword(&combat, (Vec2){PIT_COLUMN * TILE_SIZE + 4.0f, FLOOR_Y - 40});
+    step_idle(240);
+    TEST_ASSERT_TRUE(!combat.ground_swords[0].active);
+    return 0;
+}
+
+static int test_new_sword_replaces_the_farthest_one(void)
+{
+    prepare_duel(200, 900);
+    combat_drop_sword(&combat, (Vec2){500, FLOOR_Y});
+    combat_drop_sword(&combat, (Vec2){1000, FLOOR_Y});
+    combat_drop_sword(&combat, (Vec2){520, FLOOR_Y});
+    TEST_ASSERT_EQ_INT(500, (int)combat.ground_swords[0].pos.x);
+    TEST_ASSERT_EQ_INT(520, (int)combat.ground_swords[1].pos.x);
+    return 0;
+}
+
+static int test_sword_thrown_against_a_wall_stays_reachable(void)
+{
+    PlayerCommand throw_sword = {.throw_pressed = true};
+    f32 wall_x = PIT_COLUMN * TILE_SIZE;
+    prepare_duel(wall_x - PLAYER_WIDTH, 900);
+    Room *room = arena_get_current_room(&arena);
+    for (i32 row = 0; row < FLOOR_ROW; row++)
+        room->tiles[row][PIT_COLUMN] = TILE_SOLID;
+    step(&throw_sword, &idle);
+    step_idle(60);
+    TEST_ASSERT_TRUE(combat.ground_swords[0].active);
+    TEST_ASSERT_TRUE(combat.ground_swords[0].pos.x + PLAYER_WIDTH <= wall_x);
+    TEST_ASSERT_EQ_INT((int)FLOOR_Y, (int)combat.ground_swords[0].pos.y);
+    return 0;
+}
+
 static int test_disarm_is_credited_to_its_author(void)
 {
     static Game game;
@@ -174,6 +224,11 @@ int run_rules_tests(void)
         {"parry_pushes_attacker_back", test_parry_pushes_attacker_back},
         {"parry_opens_attacker_to_a_riposte", test_parry_opens_attacker_to_a_riposte},
         {"parried_attacker_recovers_guard", test_parried_attacker_recovers_guard},
+        {"sword_dropped_at_a_ledge_stays_on_it", test_sword_dropped_at_a_ledge_stays_on_it},
+        {"sword_falling_into_a_pit_is_lost", test_sword_falling_into_a_pit_is_lost},
+        {"new_sword_replaces_the_farthest_one", test_new_sword_replaces_the_farthest_one},
+        {"sword_thrown_against_a_wall_stays_reachable",
+         test_sword_thrown_against_a_wall_stays_reachable},
         {"disarm_is_credited_to_its_author", test_disarm_is_credited_to_its_author},
     };
     return run_test_cases("rules", cases, (int)(sizeof(cases) / sizeof(cases[0])));
