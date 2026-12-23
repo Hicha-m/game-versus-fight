@@ -29,7 +29,7 @@ cmake --build --preset run
 | Accroupissement / ramper | Maintenir bas | Maintenir bas |
 | Balayage | Bas + attaque | Bas + attaque |
 | Coup plongeant | Attaque en l’air | Attaque en l’air |
-| Lancer contextuel | Haut + attaque | Haut + attaque |
+| Lancer contextuel | Maintenir haut, puis attaque | Maintenir haut, puis attaque |
 | Saut mural | Saut contre un mur | Saut contre un mur |
 | Ramasser une épée proche | Bas | Bas |
 | Pause | Échap | Échap |

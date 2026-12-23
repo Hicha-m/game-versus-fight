@@ -3,7 +3,6 @@
 void game_build_player_command_from_input(PlayerCommand *out_cmd, const PlayerInput *input)
 {
     const InputState *actions = input->actions;
-    bool throws = actions[ACTION_UP].down && actions[ACTION_THRUST].pressed;
     bool moving = actions[ACTION_LEFT].down || actions[ACTION_RIGHT].down;
     bool rolls = actions[ACTION_DOWN].pressed && moving;
 
@@ -14,8 +13,8 @@ void game_build_player_command_from_input(PlayerCommand *out_cmd, const PlayerIn
         .down_pressed = actions[ACTION_DOWN].pressed,
         .jump_pressed = actions[ACTION_JUMP].pressed && !rolls,
         .roll_pressed = rolls,
-        .thrust_pressed = actions[ACTION_THRUST].pressed && !throws,
-        .throw_pressed = actions[ACTION_THROW].pressed || throws,
+        .thrust_pressed = actions[ACTION_THRUST].pressed,
+        .throw_pressed = actions[ACTION_THROW].pressed,
         .target_sword_line = SWORD_LINE_MID,
         .crouch_held = actions[ACTION_DOWN].down,
         .up_held = actions[ACTION_UP].down,

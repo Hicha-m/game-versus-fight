@@ -178,6 +178,75 @@ static int test_sword_thrown_against_a_wall_stays_reachable(void)
     return 0;
 }
 
+static int test_throw_does_not_interrupt_a_roll(void)
+{
+    PlayerCommand roll = {.roll_pressed = true, .right_pressed = true};
+    PlayerCommand throw_sword = {.throw_pressed = true};
+    prepare_duel(200, 900);
+    step(&roll, &idle);
+    step(&throw_sword, &idle);
+    TEST_ASSERT_EQ_INT(FIGHTER_ACTION_ROLL, fighter(0)->action);
+    TEST_ASSERT_TRUE(fighter(0)->has_sword);
+    return 0;
+}
+
+static void press_up_and_attack(i32 ticks_holding_up)
+{
+    PlayerInput input = {0};
+    PlayerCommand command;
+    input.actions[ACTION_UP] = (InputState){.down = true, .pressed = true};
+    for (i32 i = 0; i < ticks_holding_up; i++)
+    {
+        game_build_player_command_from_input(&command, &input);
+        step(&command, &idle);
+        input.actions[ACTION_UP].pressed = false;
+    }
+    input.actions[ACTION_THRUST] = (InputState){.down = true, .pressed = true};
+    game_build_player_command_from_input(&command, &input);
+    step(&command, &idle);
+}
+
+static int test_attack_right_after_raising_guard_is_a_high_thrust(void)
+{
+    prepare_duel(200, 900);
+    press_up_and_attack(2);
+    TEST_ASSERT_TRUE(fighter(0)->has_sword);
+    TEST_ASSERT_EQ_INT(FIGHTER_ACTION_ATTACK_HIGH, fighter(0)->action);
+    return 0;
+}
+
+static int test_attack_while_holding_guard_up_throws(void)
+{
+    prepare_duel(200, 900);
+    press_up_and_attack(20);
+    TEST_ASSERT_TRUE(!fighter(0)->has_sword);
+    TEST_ASSERT_TRUE(combat.thrown_sword.active);
+    return 0;
+}
+
+static int test_unarmed_attack_works_while_holding_up(void)
+{
+    prepare_duel(200, 900);
+    fighter(0)->has_sword = false;
+    press_up_and_attack(20);
+    TEST_ASSERT_TRUE(fighter(0)->is_attacking);
+    return 0;
+}
+
+static int test_buffered_thrust_does_not_start_in_the_air(void)
+{
+    PlayerCommand jump = {.jump_pressed = true, .thrust_pressed = true};
+    prepare_duel(200, 900);
+    fighter(0)->attack_cooldown = FIXED_DT * 3;
+    step(&jump, &idle);
+    for (i32 i = 0; i < 4; i++)
+    {
+        step_idle(1);
+        TEST_ASSERT_TRUE(!fighter(0)->is_attacking);
+    }
+    return 0;
+}
+
 static int test_disarm_is_credited_to_its_author(void)
 {
     static Game game;
@@ -229,6 +298,13 @@ int run_rules_tests(void)
         {"new_sword_replaces_the_farthest_one", test_new_sword_replaces_the_farthest_one},
         {"sword_thrown_against_a_wall_stays_reachable",
          test_sword_thrown_against_a_wall_stays_reachable},
+        {"throw_does_not_interrupt_a_roll", test_throw_does_not_interrupt_a_roll},
+        {"attack_right_after_raising_guard_is_a_high_thrust",
+         test_attack_right_after_raising_guard_is_a_high_thrust},
+        {"attack_while_holding_guard_up_throws", test_attack_while_holding_guard_up_throws},
+        {"unarmed_attack_works_while_holding_up", test_unarmed_attack_works_while_holding_up},
+        {"buffered_thrust_does_not_start_in_the_air",
+         test_buffered_thrust_does_not_start_in_the_air},
         {"disarm_is_credited_to_its_author", test_disarm_is_credited_to_its_author},
     };
     return run_test_cases("rules", cases, (int)(sizeof(cases) / sizeof(cases[0])));

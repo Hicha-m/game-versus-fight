@@ -20,6 +20,7 @@ FighterAction sword_line_to_attack_action(SwordLine line);
 
 RectF fighter_get_body_rect(const Fighter *fighter);
 void fighter_update_timers(Fighter *fighter, f32 dt);
+bool fighter_is_rolling(const FighterState *state);
 void fighter_apply_command(Fighter *fighter, const PlayerCommand *cmd, f32 dt);
 
 bool fighter_move_horizontally(Fighter *fighter, const PlayerCommand *cmd, f32 dt);

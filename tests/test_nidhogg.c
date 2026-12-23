@@ -104,7 +104,7 @@ static void rules(void)
     input.actions[ACTION_THRUST].pressed = true;
     PlayerCommand cmd;
     game_build_player_command_from_input(&cmd, &input);
-    assert(cmd.throw_pressed && !cmd.thrust_pressed);
+    assert(cmd.thrust_pressed && cmd.up_held && !cmd.throw_pressed);
     input = (PlayerInput){0};
     input.actions[ACTION_DOWN].pressed = true;
     input.actions[ACTION_DOWN].down = true;
