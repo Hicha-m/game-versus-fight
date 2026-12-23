@@ -51,7 +51,9 @@ et affichée dans le HUD pour reproduire une partie.
 ## Règles
 
 Trois gardes : haute, médiane, basse. Une garde compatible face à une attaque
-bloque et repousse sans désarmer. Un changement de garde qui croise profondément
+bloque et repousse sans désarmer ;
+l'attaquant paré reste découvert un court instant, ce qui permet la riposte. Deux combattants
+debout ne se traversent pas : il faut sauter, rouler ou frapper. Un changement de garde qui croise profondément
 la lame adverse désarme. Les coups létaux simultanés peuvent tuer les deux
 combattants. À mains nues, deux coups de poing rapprochés mettent au sol. Un balayage ou un
 coup plongeant y suffit en un coup. Approcher, s’abaisser et attaquer permet ensuite
