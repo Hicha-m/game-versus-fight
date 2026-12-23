@@ -29,7 +29,7 @@ void game_collect_commands(Game *game, const FrameInput *input,
         if (game->combat.fighters[i].controller.type == CONTROLLER_HUMAN)
             game_build_player_command_from_input(&out_commands[i], &input->players[i]);
         else
-            out_commands[i] = ai_think(&game->ai_controllers[i], &game->arena, &game->combat, i, dt,
-                                       game->match_stats.kills);
+            out_commands[i] =
+                ai_think(&game->ai_controllers[i], &game->arena, &game->combat, i, dt);
     }
 }

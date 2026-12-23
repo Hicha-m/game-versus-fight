@@ -3,9 +3,19 @@
 #include "game_internal.h"
 
 #define CLOUD_SUPPORT_DURATION 0.45f
+#define AI_ARENA_SEED_FACTOR 7919u
+
+static void seed_ai_controllers(Game *game)
+{
+    game->matches_started++;
+    for (u32 i = 0; i < MAX_PLAYERS; i++)
+        ai_set_seed(&game->ai_controllers[i], game->arena_options.seed * AI_ARENA_SEED_FACTOR +
+                                                  game->matches_started * MAX_PLAYERS + i);
+}
 
 void game_start_match(Game *game)
 {
+    seed_ai_controllers(game);
     arena_set_middle_room(&game->arena);
     memset(&game->match_stats, 0, sizeof(game->match_stats));
     game->victory_winner_index = -1;

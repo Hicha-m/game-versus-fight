@@ -41,6 +41,17 @@ add_library(game_core STATIC
     src/game/combat/thrown_swords.c
     src/game/combat/traversal.c
     src/game/ai/ai.c
+    src/game/ai/ai_duel.c
+    src/game/ai/ai_guard.c
+    src/game/ai/ai_movement.c
+    src/game/ai/ai_objectives.c
+    src/game/ai/ai_perception.c
+    src/game/ai/ai_plans.c
+    src/game/ai/ai_profile.c
+    src/game/ai/ai_random.c
+    src/game/ai/ai_route.c
+    src/game/ai/ai_tactics.c
+    src/game/ai/ai_terrain.c
     src/game/config.c
     src/game/config_parser.c
     src/game/game.c
@@ -148,6 +159,20 @@ if(GAME_BUILD_TESTS)
     add_game_test(animation_tests tests/test_animation.c)
     add_game_test(regression_tests tests/test_regressions.c)
     add_game_test(generation_tests tests/test_generation.c)
+
+    get_target_property(simulation_sources game_core SOURCES)
+    list(FILTER simulation_sources INCLUDE REGEX "^src/(game|utils)/")
+    add_game_test(ai_match_tests tests/test_ai_matches.c ${simulation_sources})
+    if(NOT MSVC)
+        target_compile_options(ai_match_tests PRIVATE -O2)
+    endif()
+    add_test(NAME ai_mirror_match_tests COMMAND ai_match_tests mirror)
+    set_tests_properties(ai_mirror_match_tests PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/ai_match_tests-work
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy"
+        TIMEOUT 120
+    )
+
     add_test(NAME architecture_rules
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_architecture.sh
     )

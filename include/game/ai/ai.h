@@ -5,91 +5,74 @@
 #include "game/arena/arena.h"
 #include "game/combat/combat.h"
 
-typedef struct AIHeuristicWeights
+#define AI_HISTORY_SIZE 32
+
+typedef struct AIWaypoint
 {
-    f32 distance_weight;
-    f32 sword_advantage_weight;
-    f32 height_advantage_weight;
-    f32 center_control_weight;
-    f32 edge_danger_weight;
-    f32 attack_opportunity_weight;
-    f32 stun_penalty_weight;
-} AIHeuristicWeights;
+    bool valid;
+    bool is_goal;
+    f32 x;
+    i32 row;
+    i32 first_column;
+    i32 last_column;
+} AIWaypoint;
 
-typedef struct AIMetrics
+typedef struct AIPerceptionMemory
 {
-    u64 nodes_expanded;
-    u64 leaves_evaluated;
-    u64 cutoffs;
-    i32 max_depth_reached;
-    f64 think_time_ms;
-    u64 estimated_memory_bytes;
-} AIMetrics;
+    FighterState enemy_history[AI_HISTORY_SIZE];
+    i32 newest;
+    i32 count;
+    i32 room_index;
+    Vec2 last_position;
+} AIPerceptionMemory;
 
-typedef struct AIDecisionState
+typedef struct AITravelMemory
 {
-    i32 current_room;
-    i32 room_count;
+    AIWaypoint waypoint;
+    Vec2 goal;
+    f32 route_timer;
+    PlayerCommand steering;
+    f32 steering_timer;
+    f32 progress_x;
+    f32 stuck_time;
+    f32 detour_timer;
+    i32 detour_direction;
+} AITravelMemory;
 
-    i32 self_x_bucket;
-    i32 self_y_bucket;
-    i32 enemy_x_bucket;
-    i32 enemy_y_bucket;
-
-    i32 room_max_x_bucket;
-    i32 objective_direction;
-
-    bool self_grounded;
-    bool enemy_grounded;
-
-    bool self_has_sword;
-    bool enemy_has_sword;
-
-    SwordLine self_sword_line;
-    SwordLine enemy_sword_line;
-
-    bool self_near_edge;
-    bool enemy_near_edge;
-
-    bool self_can_thrust;
-    bool enemy_can_thrust;
-} AIDecisionState;
+typedef struct AIDuelMemory
+{
+    AIPlan plan;
+    f32 plan_timer;
+    f32 guard_timer;
+    f32 windup_timer;
+    f32 reflex_timer;
+    f32 strike_gap;
+    bool shadows_guard;
+    bool strike_announced;
+    bool dodges_throw;
+    bool throw_seen;
+    bool reads_jump;
+    bool jump_seen;
+    SwordLine stance;
+} AIDuelMemory;
 
 typedef struct AIController
 {
-    f32 decision_timer;
-    PlayerCommand cached_command;
     bool enabled;
-
     AIDifficulty difficulty;
-    AIAlgorithm algorithm;
-    AIGameplayMode gameplay_mode;
-
-    i32 search_depth;
-    f32 randomness;
-
-    AIHeuristicWeights weights;
-    AIMetrics metrics;
+    u32 random_state;
+    AIPerceptionMemory perception;
+    AITravelMemory travel;
+    AIDuelMemory duel;
 } AIController;
 
 bool ai_init(AIController *ai);
 void ai_shutdown(AIController *ai);
 
-void ai_default_weights(AIHeuristicWeights *out_weights);
-
 void ai_set_difficulty(AIController *ai, AIDifficulty difficulty);
-void ai_set_algorithm(AIController *ai, AIAlgorithm algorithm);
-void ai_set_gameplay_mode(AIController *ai, AIGameplayMode mode);
-void ai_reset_metrics(AIController *ai);
-
-void ai_weights_for_mode(AIHeuristicWeights *out_weights, AIGameplayMode mode);
-
-void ai_build_decision_state(AIDecisionState *out_state, const Arena *arena,
-                             const CombatState *combat, i32 self_index);
-
-f32 ai_evaluate_state(const AIDecisionState *state, const AIHeuristicWeights *weights);
+void ai_set_seed(AIController *ai, u32 seed);
 
 PlayerCommand ai_think(AIController *ai, const Arena *arena, const CombatState *combat,
-                       i32 self_index, f32 dt, const i32 *player_kills);
+                       i32 self_index, f32 dt);
 
 #endif

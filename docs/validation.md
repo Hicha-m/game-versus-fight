@@ -21,10 +21,10 @@ Nidhogg. La règle choisie pour deux coups létaux simultanés est la double mor
 | 9. Actions manquantes | Roulade, saut sur front d'appui, attaque aérienne | regression_tests, audit_tests |
 | 10. Recul annulé | Contrôle bloqué pendant le stun, recul intégré avec friction | regression_tests |
 | 11. Contact et dessin | Segment de lame commun, anticipation/contact/récupération, F3 pour les corps de collision | audit_tests : rendu des états et capture |
-| 12. IA incohérente | IA réactive et recherches distinctes ; simulations avec combat_step réel ; budget de recherche borné | audit_tests : minimax/alpha-beta comparés à profondeur 2, métriques |
+| 12. IA incohérente | IA réactive refaite : perception retardée, plans de duel, routage dans les tuiles, quatre profils ; minimax et alpha-beta supprimés | game_tests : réaction, esquive, exécution, ramassage ; ai_match_tests et ai_mirror_match_tests : matchs complets entre niveaux |
 | 13. Victoire et stats | Sortie terminale nécessaire, liste d'événements, comptage des deux morts, remise à zéro | audit_tests |
 | 14. Options inactives | Remappage J1/J2 avec capture/annulation, plein écran appliqué immédiatement, musique/effets synthétisés et volumes appliqués | audit_tests : remappage/sauvegarde, flux audio muet puis non nul |
-| 15. Procédural | Contrôle de spawn complet et traversée réelle des deux bords dans les deux sens ; remplacement déterministe des salles rejetées | audit_tests : 132 couples graine/difficulté, génération répétée à l'identique |
+| 15. Procédural | Salles assemblées à partir de morceaux jouables, traversée réelle des deux bords dans les deux sens ; remplacement déterministe si une salle est rejetée | generation_tests ; audit_tests : 132 couples graine/difficulté, génération répétée à l'identique |
 
 ## Architecture, rédaction et exploitation
 
@@ -37,8 +37,7 @@ Nidhogg. La règle choisie pour deux coups létaux simultanés est la double mor
   mort, lancer et gardes chargées depuis les sprites existants. Temps de simulation
   pour les animations ; lissage caméra indépendant du nombre d'images.
 - Spawns initiaux dans le champ de caméra, couleurs distinctes et HUD de progression/graine.
-- VSync avec temporisation de secours ; audio à file bornée. Les métriques IA
-  indiquent les nœuds visités et une estimation de pile, pas une mesure du tas.
+- VSync avec temporisation de secours ; audio à file bornée.
 - README et règles réécrits ; CMake minimum 3.25 cohérent avec les presets.
 - Formatage C reproductible via `.clang-format`.
 - Workflow GitHub Actions : dépendances SDL épinglées, compilation, sanitizers,
@@ -49,7 +48,8 @@ Nidhogg. La règle choisie pour deux coups létaux simultanés est la double mor
 
 ## Vérifications locales
 
-Six cibles : `nidhogg_tests`, `audit_tests`, `regression_tests`, `generation_tests`, `game_tests`,
+Neuf cibles : `game_tests`, `nidhogg_tests`, `audit_tests`, `animation_tests`,
+`regression_tests`, `generation_tests`, `ai_match_tests`, `ai_mirror_match_tests`,
 `architecture_rules`. Elles passent en Debug, Release et sous ASan/UBSan sur Linux,
 en mode dummy pour la vidéo et l'audio.
 `audit_tests` ne saute pas silencieusement une absence de renderer/audio : elle échoue.

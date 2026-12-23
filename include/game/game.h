@@ -31,6 +31,7 @@ typedef struct Game
     CombatState combat;
     AIController ai_controllers[MAX_PLAYERS];
     MatchStats match_stats;
+    u32 matches_started;
 
     i32 room_push_direction;
     i32 victory_winner_index;
