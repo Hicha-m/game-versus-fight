@@ -90,10 +90,10 @@ bool arena_init(Arena *arena);
 void arena_shutdown(Arena *arena);
 
 void arena_build_default(Arena *arena);
-void arena_generate_corridor(Arena *arena, u32 seed);
-void arena_generate_next(Arena *arena, u32 seed, i32 difficulty);
 
 bool arena_init_with_options(Arena *arena, const ArenaOptions *options);
+void arena_build_room_pair(Arena *arena, const ArenaOptions *options, i32 distance_from_center,
+                           i32 attempt);
 
 ArenaOptions arena_options_default(void);
 ArenaOptions arena_options_procedural(u32 seed, i32 difficulty);
@@ -106,15 +106,12 @@ i32 arena_middle_room_index(const Arena *arena);
 bool arena_set_middle_room(Arena *arena);
 
 TileType room_get_tile(const Room *room, i32 tx, i32 ty);
-bool room_is_solid_world(const Room *room, f32 world_x, f32 world_y);
 
 bool arena_can_transition_left(const Arena *arena, const Vec2 *player_pos);
 bool arena_can_transition_right(const Arena *arena, const Vec2 *player_pos);
 bool arena_transition_left(Arena *arena);
 bool arena_transition_right(Arena *arena);
 
-bool room_validate_complete(const Room *room);
 bool room_validate_spawns(const Room *room);
-bool room_validate_accessibility(const Room *room);
 
 #endif

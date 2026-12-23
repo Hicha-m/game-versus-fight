@@ -16,8 +16,15 @@ add_library(game_core STATIC
     src/engine/input.c
 
     src/game/arena/arena.c
-    src/game/arena/arena_gen.c
+    src/game/arena/arena_builder.c
+    src/game/arena/arena_random.c
     src/game/arena/arena_validate.c
+    src/game/arena/handmade_rooms.c
+    src/game/arena/jump_limits.c
+    src/game/arena/piece_shape.c
+    src/game/arena/room_assembler.c
+    src/game/arena/room_canvas.c
+    src/game/arena/terrain_pieces.c
     src/game/combat/action_state.c
     src/game/combat/blade.c
     src/game/combat/body_contact.c
@@ -28,6 +35,7 @@ add_library(game_core STATIC
     src/game/combat/ground_swords.c
     src/game/combat/movement.c
     src/game/combat/physics.c
+    src/game/combat/reachability.c
     src/game/combat/respawn.c
     src/game/combat/strikes.c
     src/game/combat/thrown_swords.c
