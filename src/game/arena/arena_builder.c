@@ -7,9 +7,9 @@
 #define EASIEST_TIER 1
 #define HARDEST_TIER 4
 #define TIER_SPREAD 2
-#define DIFFICULTY_PER_TIER 3
+#define DIFFICULTY_PER_TIER 4
 #define DIFFICULTY_PER_ROOM 2
-#define OBSTACLE_FRACTION 8
+#define OBSTACLE_FRACTION 16
 #define CENTER_DISTANCE (ROOM_COUNT / 2)
 
 typedef struct ObstacleBudget
@@ -20,9 +20,9 @@ typedef struct ObstacleBudget
 } ObstacleBudget;
 
 static const ObstacleBudget OBSTACLE_BUDGETS[CENTER_DISTANCE + 1] = {
-    {8, 1, 2},
-    {20, 1, 4},
-    {28, 2, 5},
+    {16, 2, 2},
+    {36, 2, 4},
+    {46, 2, 5},
 };
 
 static RoomRecipe recipe_for(const ArenaOptions *options, i32 distance, ArenaRandom *random)

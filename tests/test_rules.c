@@ -313,6 +313,18 @@ static int test_respawn_avoids_an_opponent_on_the_spawn(void)
     return 0;
 }
 
+static int test_double_death_restarts_quickly(void)
+{
+    prepare_duel(300, 900);
+    fighter(0)->alive = fighter(1)->alive = false;
+    i32 wait = (i32)(DOUBLE_DEATH_RESPAWN_DELAY / FIXED_DT);
+    step_idle(wait - 2);
+    TEST_ASSERT_TRUE(!fighter(0)->alive && !fighter(1)->alive);
+    step_idle(4);
+    TEST_ASSERT_TRUE(fighter(0)->alive && fighter(1)->alive);
+    return 0;
+}
+
 static int test_disarm_is_credited_to_its_author(void)
 {
     static Game game;
@@ -388,6 +400,7 @@ int run_rules_tests(void)
         {"defender_never_respawns_on_a_runner_near_the_exit",
          test_defender_never_respawns_on_a_runner_near_the_exit},
         {"respawn_avoids_an_opponent_on_the_spawn", test_respawn_avoids_an_opponent_on_the_spawn},
+        {"double_death_restarts_quickly", test_double_death_restarts_quickly},
         {"dive_kick_never_thrusts_the_sword", test_dive_kick_never_thrusts_the_sword},
         {"disarm_is_credited_to_its_author", test_disarm_is_credited_to_its_author},
     };

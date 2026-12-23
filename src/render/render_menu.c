@@ -47,7 +47,7 @@ static const MenuScreen screens[] = {
                           "UP/DOWN: Choose | SPACE/J: Select | ESC: Resume"},
     [MENU_STATE_ARENA_MODE] = {"ARENA",
                                {"CASTLE", "WILDS", "MINES", "CLOUDS", "PROCEDURAL", "CORRIDOR"},
-                               "LEFT/RIGHT: Choose | SPACE/J: Select | K: Back"},
+                               "UP/DOWN: Choose | SPACE/J: Select | K: Back"},
     [MENU_STATE_ARENA_DIFFICULTY] = {"ARENA DIFFICULTY",
                                      {0},
                                      "LEFT/RIGHT: Adjust | SPACE/J: Next | K: Back"},

@@ -19,6 +19,7 @@ add_library(game_core STATIC
     src/game/arena/arena_builder.c
     src/game/arena/arena_random.c
     src/game/arena/arena_validate.c
+    src/game/arena/clouds.c
     src/game/arena/handmade_rooms.c
     src/game/arena/jump_limits.c
     src/game/arena/piece_shape.c

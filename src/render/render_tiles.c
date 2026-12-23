@@ -5,7 +5,8 @@
 #define PLATFORM_THICKNESS 10.0f
 #define EDGE_THICKNESS 3.0f
 #define SPIKE_WIDTH 8.0f
-#define CLOUD_COLLAPSE_TIME 0.45f
+#define CLOUD_RETURN_NOTICE 1.0f
+#define RETURNING_PUFF_WIDTH 8.0f
 
 typedef struct TilePalette
 {
@@ -127,13 +128,25 @@ static void draw_hazard(const RenderView *view, const TileCell *cell)
 
 static void draw_cloud(const RenderView *view, const TileCell *cell)
 {
-    f32 worn = SDL_clamp(cell->room->cloud_timers[cell->column] / CLOUD_COLLAPSE_TIME, 0.0f, 1.0f);
+    f32 wear = cell->room->cloud_wear[cell->row][cell->column];
+    f32 worn = SDL_clamp(wear / CLOUD_SUPPORT_DURATION, 0.0f, 1.0f);
     const TilePalette *palette = &palettes[ARENA_THEME_CLOUDS];
     f32 thickness = roundf((TILE_SIZE - 8) * (1 - worn * 0.7f));
     draw_cell_rect(view, cell, (SDL_FRect){0, 0, TILE_SIZE, thickness}, palette->base);
     draw_cell_rect(view, cell, (SDL_FRect){0, 0, TILE_SIZE, EDGE_THICKNESS}, palette->light);
     draw_cell_rect(view, cell, (SDL_FRect){4, thickness, 12, 4}, palette->base);
     draw_cell_rect(view, cell, (SDL_FRect){20, thickness, 9, 3}, palette->shade);
+}
+
+static void draw_returning_cloud(const RenderView *view, const TileCell *cell)
+{
+    f32 wear = cell->room->cloud_wear[cell->row][cell->column];
+    if (wear >= 0 || wear < -CLOUD_RETURN_NOTICE)
+        return;
+    f32 width = RETURNING_PUFF_WIDTH + (TILE_SIZE - RETURNING_PUFF_WIDTH) * (1 + wear);
+    draw_cell_rect(view, cell,
+                   (SDL_FRect){roundf((TILE_SIZE - width) / 2), 0, roundf(width), EDGE_THICKNESS},
+                   palettes[ARENA_THEME_CLOUDS].shade);
 }
 
 static void draw_tile(const RenderView *view, const TileCell *cell)
@@ -152,6 +165,9 @@ static void draw_tile(const RenderView *view, const TileCell *cell)
         break;
     case TILE_CLOUD:
         draw_cloud(view, cell);
+        break;
+    case TILE_EMPTY:
+        draw_returning_cloud(view, cell);
         break;
     default:
         break;

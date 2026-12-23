@@ -125,6 +125,9 @@ static void adjust_arena_mode(MenuContext *menu, const FrameInput *input)
 
 static void confirm_start_match(MenuContext *menu)
 {
+    ArenaOptions *options = &menu->arena_options;
+    if (options->mode != ARENA_MODE_DEFAULT)
+        options->theme = (ArenaTheme)(options->seed % THEME_COUNT);
     menu->pending_action = MENU_ACTION_START_MATCH;
 }
 

@@ -50,7 +50,7 @@ void menu_set_state(MenuContext *menu, MenuState state)
         config_save(&menu->config);
     menu->capturing_key = false;
     menu->current_state = state;
-    menu->selected_option = 0;
+    menu->selected_option = state == MENU_STATE_DIFFICULTY ? (i32)menu->config.ai_difficulty : 0;
     menu->selection_timer = 0;
     if (state == MENU_STATE_ARENA_SEED)
         menu->arena_options.seed = menu_random_seed(menu);
