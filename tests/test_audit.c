@@ -337,8 +337,8 @@ static void rendering(void)
     Engine *engine = open_engine();
     RenderContext render = {0};
     assert(render_init(&render, engine));
-    assert(assets_animation(0, 0, true));
-    assert(assets_animation(0, 0.1f, true) != assets_animation(0, 0, true));
+    const ClipFrame *first_run_frame = clip_get_frame(CLIP_RUN, 0);
+    assert(first_run_frame && first_run_frame->texture != clip_get_frame(CLIP_RUN, 1)->texture);
     Game game = {0};
     assert(game_init(&game));
     game_start_match(&game);

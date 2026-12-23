@@ -2,8 +2,6 @@
 
 #include "combat_internal.h"
 
-#define BLADE_CONTACT_START 0.2f
-#define BLADE_CONTACT_END 0.65f
 #define BLADE_EXTENSION_SPAN 0.15f
 #define LOW_GUARD_EXTRA_REACH 6.0f
 #define HIGH_BLADE_OFFSET 8.0f
@@ -19,14 +17,15 @@ static bool blade_is_put_away(const FighterState *state)
 {
     return !state->has_sword || !state->alive || state->is_stunned || !state->grounded ||
            state->crouching || state->throw_ready || state->action == FIGHTER_ACTION_RUN ||
-           state->action == FIGHTER_ACTION_ROLL || state->action == FIGHTER_ACTION_THROW;
+           state->action == FIGHTER_ACTION_ROLL || state->action == FIGHTER_ACTION_THROW ||
+           state->action == FIGHTER_ACTION_DIVE_KICK;
 }
 
 bool blade_is_striking(const Fighter *fighter)
 {
     f32 progress = attack_progress(&fighter->state);
-    return fighter->state.is_attacking && progress >= BLADE_CONTACT_START &&
-           progress <= BLADE_CONTACT_END;
+    return fighter->state.is_attacking && progress >= ATTACK_CONTACT_START_RATIO &&
+           progress <= ATTACK_CONTACT_END_RATIO;
 }
 
 f32 combat_sword_reach(const Fighter *fighter)
@@ -40,7 +39,7 @@ f32 combat_sword_reach(const Fighter *fighter)
     if (!blade_is_striking(fighter))
         return SWORD_BODY_REACH_X;
     f32 extension =
-        fminf(1.0f, (attack_progress(state) - BLADE_CONTACT_START) / BLADE_EXTENSION_SPAN);
+        fminf(1.0f, (attack_progress(state) - ATTACK_CONTACT_START_RATIO) / BLADE_EXTENSION_SPAN);
     return SWORD_BODY_REACH_X +
            (SWORD_THRUST_RANGE_X * ATTACK_RANGE_ARMED_MULTIPLIER - SWORD_BODY_REACH_X) * extension;
 }

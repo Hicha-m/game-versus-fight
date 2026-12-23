@@ -22,6 +22,7 @@ void combat_record_kill(CombatState *combat, i32 attacker, i32 victim, bool prog
     state->is_attacking = false;
     state->is_stunned = false;
     state->animation_time = 0;
+    state->corpse_landing_time = CORPSE_IN_THE_AIR;
     state->action = FIGHTER_ACTION_DEAD;
     state->vel = (Vec2){0, 0};
 

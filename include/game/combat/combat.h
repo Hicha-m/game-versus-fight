@@ -90,6 +90,8 @@ typedef struct FighterState
     SwordLine sword_line;
 
     FighterAction action;
+    FighterAction animated_action;
+    f32 corpse_landing_time;
     f32 action_time;
     f32 action_duration;
 
@@ -166,6 +168,10 @@ typedef struct CombatState
     bool kill_counts_for_progress;
     f32 kill_attacker_timer;
 } CombatState;
+
+#define ATTACK_CONTACT_START_RATIO 0.2f
+#define ATTACK_CONTACT_END_RATIO 0.65f
+#define CORPSE_IN_THE_AIR -1.0f
 
 f32 combat_sword_reach(const Fighter *fighter);
 f32 combat_sword_y(const Fighter *fighter);
