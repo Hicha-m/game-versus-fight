@@ -273,6 +273,46 @@ static int test_buffered_thrust_does_not_start_in_the_air(void)
     return 0;
 }
 
+static void respawn_defender(f32 runner_x)
+{
+    prepare_duel(runner_x, 900);
+    combat.runner_index = 0;
+    fighter(1)->alive = false;
+    combat.respawn_timers[1] = DEFAULT_RESPAWN_DELAY;
+    step_idle(1);
+}
+
+static int test_defender_respawns_ahead_of_runner(void)
+{
+    respawn_defender(300);
+    TEST_ASSERT_TRUE(fighter(1)->alive);
+    TEST_ASSERT_TRUE(fighter(1)->pos.x > 300 + 150);
+    return 0;
+}
+
+static int test_defender_never_respawns_on_a_runner_near_the_exit(void)
+{
+    f32 runner_x = TEST_ROOM_WIDTH * TILE_SIZE - 60.0f;
+    respawn_defender(runner_x);
+    TEST_ASSERT_TRUE(fighter(1)->alive);
+    TEST_ASSERT_TRUE(fabsf(fighter(1)->pos.x - runner_x) > 100);
+    TEST_ASSERT_TRUE(!fighter(1)->facing_right == (fighter(1)->pos.x > runner_x));
+    return 0;
+}
+
+static int test_respawn_avoids_an_opponent_on_the_spawn(void)
+{
+    prepare_duel(200, 900);
+    Vec2 spawn = arena_get_current_room(&arena)->spawns.defender_spawn;
+    fighter(0)->pos.x = spawn.x;
+    fighter(1)->alive = false;
+    combat.respawn_timers[1] = DEFAULT_RESPAWN_DELAY;
+    step_idle(1);
+    TEST_ASSERT_TRUE(fighter(1)->alive);
+    TEST_ASSERT_TRUE(fabsf(fighter(1)->pos.x - spawn.x) > 100);
+    return 0;
+}
+
 static int test_disarm_is_credited_to_its_author(void)
 {
     static Game game;
@@ -333,6 +373,10 @@ int run_rules_tests(void)
         {"unarmed_attack_works_while_holding_up", test_unarmed_attack_works_while_holding_up},
         {"buffered_thrust_does_not_start_in_the_air",
          test_buffered_thrust_does_not_start_in_the_air},
+        {"defender_respawns_ahead_of_runner", test_defender_respawns_ahead_of_runner},
+        {"defender_never_respawns_on_a_runner_near_the_exit",
+         test_defender_never_respawns_on_a_runner_near_the_exit},
+        {"respawn_avoids_an_opponent_on_the_spawn", test_respawn_avoids_an_opponent_on_the_spawn},
         {"disarm_is_credited_to_its_author", test_disarm_is_credited_to_its_author},
     };
     return run_test_cases("rules", cases, (int)(sizeof(cases) / sizeof(cases[0])));
