@@ -2,37 +2,20 @@
 
 i32 clamp(i32 v, i32 lo, i32 hi)
 {
-    if (v < lo) {
+    if (v < lo)
         return lo;
-    }
-
-    if (v > hi) {
-        return hi;
-    }
-
-    return v;
+    return v > hi ? hi : v;
 }
 
 f32 clampf(f32 v, f32 lo, f32 hi)
 {
-    if (v < lo) {
+    if (v < lo)
         return lo;
-    }
-
-    if (v > hi) {
-        return hi;
-    }
-
-    return v;
+    return v > hi ? hi : v;
 }
 
-void clamp_min_zero_f32(f32* value)
+void clamp_min_zero_f32(f32 *value)
 {
-    if (!value) {
-        return;
-    }
-
-    if (*value < 0.0f) {
+    if (*value < 0.0f)
         *value = 0.0f;
-    }
 }

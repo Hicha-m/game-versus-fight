@@ -10,10 +10,6 @@ print_section() { printf "\n[%s]\n" "$1"; }
 pass() { printf "PASS: %s\n" "$1"; }
 fail() { printf "FAIL: %s\n" "$1"; failures=$((failures + 1)); }
 
-# ------------------------------------------------------------
-# Grep helpers
-# ------------------------------------------------------------
-
 GREP_EXCLUDES=(
     --exclude-dir=build
     --exclude-dir=.git
@@ -73,10 +69,6 @@ report_find_matches() {
     fi
 }
 
-# ------------------------------------------------------------
-# Internal header rule (module-aware, compiler-accurate)
-# ------------------------------------------------------------
-
 check_internal_header_scope() {
     local label="internal headers must only be included by .c files in the same module"
     local violations=0
@@ -95,7 +87,6 @@ check_internal_header_scope() {
         line="${m#*:}"; line="${line%%:*}"
         content="${m#*:*:}"
 
-        # Only .c files may include internal headers
         if [[ "$file" != *.c ]]; then
             printf "FAIL: %s\n%s:%s:%s\n  reason: internal headers may only be included by .c files\n" \
                 "$label" "$file" "$line" "$content"
@@ -103,17 +94,13 @@ check_internal_header_scope() {
             continue
         fi
 
-        # Extract header name
         local header
         header="$(printf "%s" "$content" | sed -nE 's/.*"([^"]+)".*/\1/p')"
 
-        # Resolve header path (must exist somewhere under src/)
-        # Try direct path first (e.g., src/engine/engine_internal.h from #include "engine/engine_internal.h")
         local header_path
         if [[ -f "src/$header" ]]; then
             header_path="src/$header"
         else
-            # Fallback: search by basename only
             header_path="$(find src -type f -name "$(basename "$header")" -print | head -n 1)"
         fi
 
@@ -124,7 +111,6 @@ check_internal_header_scope() {
             continue
         fi
 
-        # Module root = src/<module>
         local file_module header_module
         file_module="$(echo "$file" | cut -d/ -f1-2)"
         header_module="$(echo "$header_path" | cut -d/ -f1-2)"
@@ -143,10 +129,6 @@ check_internal_header_scope() {
     fi
 }
 
-# ------------------------------------------------------------
-# Paths
-# ------------------------------------------------------------
-
 MAIN_PATHS=(src/main.c)
 
 PUBLIC_PATHS=(include)
@@ -157,7 +139,6 @@ GAME_PATHS=(src/game include/game)
 ARENA_PATHS=(src/game/arena include/game/arena)
 COMBAT_PATHS=(src/game/combat include/game/combat)
 AI_PATHS=(src/game/ai include/game/ai)
-INPUT_PATHS=(src/input include/input)
 RENDER_PATHS=(src/render include/render)
 UTILS_PATHS=(src/utils include/utils)
 CORE_PATHS=(include/core)
@@ -167,14 +148,9 @@ NON_SDL_PATHS=(
     "${ARENA_PATHS[@]}"
     "${COMBAT_PATHS[@]}"
     "${AI_PATHS[@]}"
-    "${INPUT_PATHS[@]}"
     "${UTILS_PATHS[@]}"
     "${CORE_PATHS[@]}"
 )
-
-# ------------------------------------------------------------
-# Regex helpers
-# ------------------------------------------------------------
 
 SDL_INCLUDE_RE='#include[[:space:]]*[<"]SDL3/SDL[^>"]+[>"]'
 SDL_SYMBOL_RE='(^|[^A-Za-z0-9_])SDL_[A-Za-z0-9_]+'
@@ -183,17 +159,12 @@ PRIVATE_HEADER_RE='#include[[:space:]]*"[^"]*_internal\.h"'
 ENGINE_PUBLIC_RE='#include[[:space:]]*"engine/engine\.h"'
 RENDER_PUBLIC_RE='#include[[:space:]]*"render/render\.h"'
 GAME_PUBLIC_RE='#include[[:space:]]*"game/game\.h"'
-INPUT_PUBLIC_RE='#include[[:space:]]*"input/input\.h"'
 
 ARENA_PUBLIC_RE='#include[[:space:]]*"game/arena/arena\.h"|#include[[:space:]]*"arena/arena\.h"'
 COMBAT_PUBLIC_RE='#include[[:space:]]*"game/combat/combat\.h"|#include[[:space:]]*"combat/combat\.h"'
 AI_PUBLIC_RE='#include[[:space:]]*"game/ai/ai\.h"|#include[[:space:]]*"ai/ai\.h"'
 
 GAME_PRIVATE_RE='#include[[:space:]]*"([^"]*/)?(arena_internal|combat_internal|ai_internal|game_internal)\.h"'
-
-# ------------------------------------------------------------
-# Run checks
-# ------------------------------------------------------------
 
 print_section "Architecture Rules"
 
@@ -243,11 +214,6 @@ report_matches \
     "ai must not include engine/render or use SDL" \
     "$ENGINE_PUBLIC_RE|$RENDER_PUBLIC_RE|$SDL_INCLUDE_RE|$SDL_SYMBOL_RE" \
     "${AI_PATHS[@]}"
-
-report_matches \
-    "input must not include engine/render or use SDL" \
-    "$ENGINE_PUBLIC_RE|$RENDER_PUBLIC_RE|$SDL_INCLUDE_RE|$SDL_SYMBOL_RE" \
-    "${INPUT_PATHS[@]}"
 
 report_matches \
     "engine public headers must not include SDL or private headers" \

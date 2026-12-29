@@ -5,6 +5,6 @@
 
 i32 clamp(i32 v, i32 lo, i32 hi);
 f32 clampf(f32 v, f32 lo, f32 hi);
-void clamp_min_zero_f32(f32* value);
+void clamp_min_zero_f32(f32 *value);
 
 #endif
